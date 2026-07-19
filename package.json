@@ -1,0 +1,20 @@
+{
+  "name": "hospital-management-system",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "gateway",
+    "services/*",
+    "shared"
+  ],
+  "scripts": {
+    "gateway": "npm --workspace gateway run dev",
+    "auth": "npm --workspace auth-service run dev",
+    "doctor": "npm --workspace doctor-service run dev",
+    "patient": "npm --workspace patient-service run dev",
+    "appointment": "npm --workspace appointment-service run dev",
+    "medical": "npm --workspace medical-record-service run dev",
+    "notification": "npm --workspace notification-service run dev",
+    "ai": "npm --workspace ai-service run dev"
+  }
+}
