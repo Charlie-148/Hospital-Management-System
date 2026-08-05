@@ -1,9 +1,15 @@
 import dotenv from "dotenv";
 import app from "./app.js";
 import connectDB from "./config/db.js";
+import { connectRedis } from "./config/redis.js";
 
 dotenv.config();
+console.log("REDIS_HOST:", process.env.REDIS_HOST);
+console.log("REDIS_PORT:", process.env.REDIS_PORT);
 await connectDB();
+await connectRedis();
+
+
 
 const PORT = process.env.PORT || 5001;
 

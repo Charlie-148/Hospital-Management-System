@@ -6,6 +6,15 @@ import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import authRoutes from "./routes/auth.routes.js";
+import logger from "./utils/logger.js";
+import {
+  swaggerUi,
+  swaggerSpec,
+} from "./docs/swagger.js";
+
+
+import testRoutes from "./routes/test.routes.js";
+
 
 const app = express();
 
@@ -70,9 +79,18 @@ app.get("/", (req, res) => {
   });
 });
 
-/* ---------------- 404 ---------------- */
+
+/* ---------------- Routes ---------------- */
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/test", testRoutes);
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec)
+);
+
+/* ---------------- 404 ---------------- */
 
 app.use((req, res) => {
   res.status(404).json({
@@ -82,15 +100,24 @@ app.use((req, res) => {
 });
 
 /* ---------------- Error Handler ---------------- */
+
 app.use((err, req, res, next) => {
-  console.error(err);
+  logger.error({
+  message: err.message,
+  stack: err.stack,
+  method: req.method,
+  url: req.originalUrl,
+});
 
   res.status(err.statusCode || 500).json({
     success: false,
     statusCode: err.statusCode || 500,
     message: err.message || "Internal Server Error",
     stack:
-      process.env.NODE_ENV === "development" ? err.stack : undefined,
+      process.env.NODE_ENV === "development"
+        ? err.stack
+        : undefined,
   });
 });
+
 export default app;

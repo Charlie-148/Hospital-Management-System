@@ -4,12 +4,12 @@ export const generateAccessToken = (user) => {
   return jwt.sign(
     {
       id: user._id,
-      role: user.role,
       email: user.email,
+      role: user.role,
     },
-    process.env.JWT_SECRET,
+    process.env.ACCESS_TOKEN_SECRET,
     {
-      expiresIn: "15m",
+      expiresIn: process.env.ACCESS_TOKEN_EXPIRY,
     }
   );
 };
@@ -19,9 +19,9 @@ export const generateRefreshToken = (user) => {
     {
       id: user._id,
     },
-    process.env.JWT_SECRET,
+    process.env.REFRESH_TOKEN_SECRET,
     {
-      expiresIn: "7d",
+      expiresIn: process.env.REFRESH_TOKEN_EXPIRY,
     }
   );
 };
