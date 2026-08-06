@@ -61,13 +61,41 @@ app.use(limiter);
 
 /* ---------------- Health Check ---------------- */
 
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    service: "Auth Service",
-    status: "UP",
-    timestamp: new Date().toISOString(),
-  });
+app.get("/health", async (req, res) => {
+  try {
+    const mongoStatus =
+      mongoose.connection.readyState === 1 ? "UP" : "DOWN";
+
+    let redisStatus = "DOWN";
+
+    try {
+      await getRedisClient().ping();
+      redisStatus = "UP";
+    } catch {
+      redisStatus = "DOWN";
+    }
+
+    const healthy =
+      mongoStatus === "UP" &&
+      redisStatus === "UP";
+
+    return res.status(healthy ? 200 : 503).json({
+      success: healthy,
+      service: "Auth Service",
+      status: healthy ? "UP" : "DEGRADED",
+      database: mongoStatus,
+      redis: redisStatus,
+      timestamp: new Date().toISOString(),
+    });
+
+  } catch (error) {
+    return res.status(503).json({
+      success: false,
+      service: "Auth Service",
+      status: "DOWN",
+      error: error.message,
+    });
+  }
 });
 
 /* ---------------- Root ---------------- */

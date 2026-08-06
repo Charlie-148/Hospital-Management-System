@@ -69,11 +69,47 @@ router.post(
   register
 );
 
+/**
+ * @swagger
+ * /api/v1/auth/login:
+ *   post:
+ *     summary: Login User
+ *     tags:
+ *       - Authentication
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 example: suryansh@gmail.com
+ *               password:
+ *                 type: string
+ *                 example: Password@123
+ *     responses:
+ *       200:
+ *         description: Login Successful
+ */
+
 router.post(
   "/login",
   validate(loginSchema),
   login
 );
+
+/**
+ * @swagger
+ * /api/v1/auth/me:
+ *   get:
+ *     summary: Current Logged In User
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - bearerAuth: []
+ */
 
 router.get("/me", verifyJWT, (req, res) => {
   res.status(200).json({
@@ -81,6 +117,17 @@ router.get("/me", verifyJWT, (req, res) => {
     user: req.user,
   });
 });
+
+/**
+ * @swagger
+ * /api/v1/auth/admin:
+ *   get:
+ *     summary: Admin Route
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - bearerAuth: []
+ */
 
 router.get(
   "/admin",
@@ -108,30 +155,90 @@ router.get("/test-email", async (req, res) => {
   });
 });
 
+/**
+ * @swagger
+ * /api/v1/auth/reset-password:
+ *   post:
+ *     summary: Reset Password
+ *     tags:
+ *       - Authentication
+ */
 
 router.post(
   "/reset-password",
   validate(resetPasswordSchema),
   resetPassword
 );
+
+/**
+ * @swagger
+ * /api/v1/auth/verify-otp:
+ *   post:
+ *     summary: Verify OTP
+ *     tags:
+ *       - Authentication
+ */
+
 router.post(
   "/verify-otp",
   validate(verifyOTPSchema),
   verifyOTP
 );
+
+/**
+ * @swagger
+ * /api/v1/auth/resend-otp:
+ *   post:
+ *     summary: Resend OTP
+ *     tags:
+ *       - Authentication
+ */
+
 router.post(
   "/resend-otp",
   validate(resendOTPSchema),
   resendOTP
 );
+
+/**
+ * @swagger
+ * /api/v1/auth/forgot-password:
+ *   post:
+ *     summary: Forgot Password
+ *     tags:
+ *       - Authentication
+ */
+
 router.post(
   "/forgot-password",
   validate(forgotPasswordSchema),
   forgotPassword
 );
 router.post("/refresh-token", refreshAccessToken);
+
+/**
+ * @swagger
+ * /api/v1/auth/logout:
+ *   post:
+ *     summary: Logout User
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - bearerAuth: []
+ */
+
 router.post("/logout", verifyJWT, logout);
 
+/**
+ * @swagger
+ * /api/v1/auth/change-password:
+ *   post:
+ *     summary: Change Password
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - bearerAuth: []
+ */
 
 router.post(
   "/change-password",
