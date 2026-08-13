@@ -6,30 +6,32 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
+
+// Route & Util Imports
 import authRoutes from "./routes/auth.routes.js";
-import logger from "./utils/logger.js";
-import {
-  swaggerUi,
-  swaggerSpec,
-} from "./docs/swagger.js";
-import { swaggerUi, swaggerSpec } from "./config/swagger.js";
-
 import testRoutes from "./routes/test.routes.js";
-
+import logger from "./utils/logger.js";
+import { getRedisClient } from "./config/redis.js"; // Fixed: Added missing Redis import
+import { swaggerUi, swaggerSpec } from "./config/swagger.js"; // Fixed: Removed duplicate import
 
 const app = express();
 
-/* ---------------- Security ---------------- */
+/* ---------------- Security & Headers ---------------- */
 
-app.use(helmet());
-
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Fixed: Configured Helmet to allow Swagger UI resources to load in the browser
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
 app.use(
   cors({
     origin: [
       "http://localhost:5173",
       "http://localhost:5174",
+      `http://${process.env.EC2_PUBLIC_IP || "localhost"}:5001`,
     ],
     credentials: true,
   })
@@ -41,12 +43,9 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-/* ---------------- Compression ---------------- */
+/* ---------------- Compression & Logging ---------------- */
 
 app.use(compression());
-
-/* ---------------- Logging ---------------- */
-
 app.use(morgan("dev"));
 
 /* ---------------- Rate Limiting ---------------- */
@@ -62,6 +61,22 @@ const limiter = rateLimit({
 
 app.use(limiter);
 
+/* ---------------- API Documentation (Swagger) ---------------- */
+
+// Fixed: Kept single declaration with customOptions to ensure assets load reliably on EC2
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customCssUrl:
+      "https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/4.15.5/swagger-ui.min.css",
+    customJs: [
+      "https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/4.15.5/swagger-ui-bundle.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/4.15.5/swagger-ui-standalone-preset.js",
+    ],
+  })
+);
+
 /* ---------------- Health Check ---------------- */
 
 app.get("/health", async (req, res) => {
@@ -72,15 +87,16 @@ app.get("/health", async (req, res) => {
     let redisStatus = "DOWN";
 
     try {
-      await getRedisClient().ping();
-      redisStatus = "UP";
+      const client = getRedisClient();
+      if (client && client.isOpen) {
+        await client.ping();
+        redisStatus = "UP";
+      }
     } catch (error) {
-      console.error("Redis Health Check Failed:", error);
+      console.error("Redis Health Check Failed:", error.message);
     }
 
-    const healthy =
-      mongoStatus === "UP" &&
-      redisStatus === "UP";
+    const healthy = mongoStatus === "UP" && redisStatus === "UP";
 
     return res.status(healthy ? 200 : 503).json({
       success: healthy,
@@ -109,16 +125,10 @@ app.get("/", (req, res) => {
   });
 });
 
-
 /* ---------------- Routes ---------------- */
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/test", testRoutes);
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerSpec)
-);
 
 /* ---------------- 404 ---------------- */
 
@@ -133,20 +143,18 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
   logger.error({
-  message: err.message,
-  stack: err.stack,
-  method: req.method,
-  url: req.originalUrl,
-});
+    message: err.message,
+    stack: err.stack,
+    method: req.method,
+    url: req.originalUrl,
+  });
 
   res.status(err.statusCode || 500).json({
     success: false,
     statusCode: err.statusCode || 500,
     message: err.message || "Internal Server Error",
     stack:
-      process.env.NODE_ENV === "development"
-        ? err.stack
-        : undefined,
+      process.env.NODE_ENV === "development" ? err.stack : undefined,
   });
 });
 
