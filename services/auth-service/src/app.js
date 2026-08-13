@@ -72,8 +72,8 @@ app.get("/health", async (req, res) => {
     try {
       await getRedisClient().ping();
       redisStatus = "UP";
-    } catch {
-      redisStatus = "DOWN";
+    } catch (error) {
+      console.error("Redis Health Check Failed:", error);
     }
 
     const healthy =
@@ -88,7 +88,6 @@ app.get("/health", async (req, res) => {
       redis: redisStatus,
       timestamp: new Date().toISOString(),
     });
-
   } catch (error) {
     return res.status(503).json({
       success: false,
