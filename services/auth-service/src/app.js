@@ -12,7 +12,7 @@ import {
   swaggerUi,
   swaggerSpec,
 } from "./docs/swagger.js";
-
+import { swaggerUi, swaggerSpec } from "./config/swagger.js";
 
 import testRoutes from "./routes/test.routes.js";
 
@@ -22,6 +22,8 @@ const app = express();
 /* ---------------- Security ---------------- */
 
 app.use(helmet());
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use(
   cors({

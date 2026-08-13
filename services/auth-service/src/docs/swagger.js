@@ -4,6 +4,7 @@ import swaggerUi from "swagger-ui-express";
 const options = {
   definition: {
     openapi: "3.0.0",
+
     info: {
       title: "Hospital Management System - Auth Service API",
       version: "1.0.0",
@@ -12,7 +13,8 @@ const options = {
 
     servers: [
       {
-        url: "http://localhost:5001",
+        url: "http://YOUR_EC2_PUBLIC_IP:5001",
+        description: "Production server",
       },
     ],
 
