@@ -13,13 +13,20 @@ redisClient.on("connect", () => {
 });
 
 redisClient.on("error", (err) => {
-  logger.error("Redis Error:", err.message);
+  logger.error({
+    message: "Redis Error",
+    error: err.message,
+  });
 });
 
 export const connectRedis = async () => {
-  await redisClient.connect();
+  if (!redisClient.isOpen) {
+    await redisClient.connect();
+  }
 };
 
 export const getRedisClient = () => redisClient;
+
+export { redisClient };
 
 export default redisClient;

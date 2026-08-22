@@ -1,11 +1,15 @@
 import { createClient } from "redis";
 import logger from "../utils/logger.js";
+import env from "./env.js";
 
 let redisClient;
 
 export const connectRedis = async () => {
   redisClient = createClient({
-    url: `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`,
+    socket: {
+      host: env.REDIS_HOST,
+      port: Number(env.REDIS_PORT),
+    },
   });
 
   redisClient.on("connect", () => {
@@ -17,6 +21,8 @@ export const connectRedis = async () => {
   });
 
   await redisClient.connect();
+
+  return redisClient;
 };
 
 export { redisClient };

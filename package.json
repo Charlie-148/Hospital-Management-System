@@ -13,8 +13,10 @@
     "doctor": "npm --workspace doctor-service run dev",
     "patient": "npm --workspace patient-service run dev",
     "appointment": "npm --workspace appointment-service run dev",
+    "prescription": "npm --workspace prescription-service run dev",
     "medical": "npm --workspace medical-record-service run dev",
     "notification": "npm --workspace notification-service run dev",
+    "billing": "npm --workspace billing-service run dev",
     "ai": "npm --workspace ai-service run dev"
   },
   "description": "- React Frontend\r - React Admin\r - API Gateway\r - Microservices\r - MongoDB\r - Redis\r - Docker\r - JWT Authentication\r - AI Assistant",

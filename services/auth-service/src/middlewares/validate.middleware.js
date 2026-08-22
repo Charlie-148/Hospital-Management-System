@@ -1,22 +1,15 @@
 import { ZodError } from "zod";
 import ApiError from "../utils/ApiError.js";
 
-const validate = (schema) => {
+const validate = (schema, source = "body") => {
   return (req, res, next) => {
     try {
-      req.body = schema.parse(req.body);
-
+      req[source] = schema.parse(req[source]);
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        return next(
-          new ApiError(
-            400,
-            error.errors[0].message
-          )
-        );
+        return next(new ApiError(400, error.issues[0].message));
       }
-
       next(error);
     }
   };

@@ -1,41 +1,36 @@
-import dotenv from "dotenv";
 import app from "./app.js";
 import connectDB from "./config/db.js";
 import { connectRedis } from "./config/redis.js";
+import logger from "./utils/logger.js";
+import env from "./config/env.js";
 
-dotenv.config();
-
-const PORT = process.env.PORT || 5002;
+const PORT = env.PORT;
 
 await connectDB();
 await connectRedis();
 
 const server = app.listen(PORT, () => {
-  console.log(`
-========================================
-🏥 Patient Service Started Successfully
-🌍 Environment : ${process.env.NODE_ENV || "development"}
-📡 Server      : http://localhost:${PORT}
-========================================
-`);
+  logger.info(
+    `Patient Service started successfully | environment=${env.NODE_ENV} | port=${PORT}`
+  );
 });
 
 /* ---------------- Graceful Shutdown ---------------- */
 
 process.on("SIGINT", () => {
-  console.log("\nShutting down Patient Service...");
+  logger.info("Shutting down Patient Service...");
 
   server.close(() => {
-    console.log("Patient Service stopped.");
+    logger.info("Patient Service stopped.");
     process.exit(0);
   });
 });
 
 process.on("SIGTERM", () => {
-  console.log("\nSIGTERM received.");
+  logger.info("SIGTERM received.");
 
   server.close(() => {
-    console.log("Patient Service stopped.");
+    logger.info("Patient Service stopped.");
     process.exit(0);
   });
 });

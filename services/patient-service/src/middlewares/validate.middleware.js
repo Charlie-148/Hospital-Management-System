@@ -1,10 +1,40 @@
 import { ZodError } from "zod";
 import ApiError from "../utils/ApiError.js";
 
-const validate = (schema) => {
+const validate = (schema, source = "body") => {
   return (req, res, next) => {
     try {
-      req.body = schema.parse(req.body);
+      if (typeof schema?.validate === "function") {
+        const { error, value } = schema.validate(req[source], {
+          abortEarly: false,
+          stripUnknown: true,
+          convert: true,
+        });
+
+        if (error) {
+          return next(
+            new ApiError(
+              400,
+              error.details?.[0]?.message || "Validation failed"
+            )
+          );
+        }
+
+        if (source === "body") {
+          req.body = value;
+        } else {
+          Object.assign(req[source], value);
+        }
+        return next();
+      }
+
+      const parsedValue = schema.parse(req[source]);
+
+      if (source === "body") {
+        req.body = parsedValue;
+      } else {
+        Object.assign(req[source], parsedValue);
+      }
 
       next();
     } catch (error) {
@@ -12,7 +42,7 @@ const validate = (schema) => {
         return next(
           new ApiError(
             400,
-            error.errors[0].message
+            error.errors?.[0]?.message || "Validation failed"
           )
         );
       }

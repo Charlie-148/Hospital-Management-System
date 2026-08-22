@@ -1,21 +1,18 @@
 import swaggerJsdoc from "swagger-jsdoc";
 import swaggerUi from "swagger-ui-express";
+import env from "./env.js";
+
+const serverUrl = env.SWAGGER_SERVER_URL || `http://localhost:${env.PORT}`;
 
 const options = {
   definition: {
     openapi: "3.0.0",
     info: {
-      title: "Hospital Management System - Auth Service API",
+      title: "Hospital Management System - Appointment Service API",
       version: "1.0.0",
-      description: "Authentication Microservice APIs",
+      description: "Appointment management APIs",
     },
-
-    servers: [
-      {
-        url: "http://localhost:5001",
-      },
-    ],
-
+    servers: [{ url: serverUrl }],
     components: {
       securitySchemes: {
         bearerAuth: {
@@ -25,14 +22,8 @@ const options = {
         },
       },
     },
-
-    security: [
-      {
-        bearerAuth: [],
-      },
-    ],
+    security: [{ bearerAuth: [] }],
   },
-
   apis: ["./src/routes/*.js"],
 };
 

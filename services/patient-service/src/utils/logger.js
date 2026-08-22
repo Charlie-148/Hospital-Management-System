@@ -1,4 +1,10 @@
 import winston from "winston";
+import { mkdirSync } from "fs";
+import path from "path";
+
+const logsDirectory = path.join(process.cwd(), "logs");
+
+mkdirSync(logsDirectory, { recursive: true });
 
 const logger = winston.createLogger({
   level: "info",
@@ -15,12 +21,12 @@ const logger = winston.createLogger({
     new winston.transports.Console(),
 
     new winston.transports.File({
-      filename: "logs/error.log",
+      filename: path.join(logsDirectory, "error.log"),
       level: "error",
     }),
 
     new winston.transports.File({
-      filename: "logs/combined.log",
+      filename: path.join(logsDirectory, "combined.log"),
     }),
   ],
 });

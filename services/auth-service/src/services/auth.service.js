@@ -6,7 +6,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
 } from "../utils/jwt.js";
-import getRedisClient from "../config/redis.js";
+import { getRedisClient } from "../config/redis.js";
 import { generateOTP } from "../utils/otp.js";
 import { sendEmail } from "../utils/email.js";
 import {
@@ -532,7 +532,7 @@ for (const oldPassword of user.passwordHistory) {
     newPassword,
     oldPassword
   );
-
+1
   if (isSame) {
     throw new ApiError(
       400,

@@ -1,0 +1,20 @@
+import jwt from "jsonwebtoken";
+import env from "../config/env.js";
+
+const authenticate = (req, res, next) => {
+  const authorization = req.headers.authorization;
+
+  if (!authorization?.startsWith("Bearer ")) {
+    return res.status(401).json({ success: false, message: "Access token is missing" });
+  }
+
+  try {
+    req.user = jwt.verify(authorization.slice(7).trim(), env.ACCESS_TOKEN_SECRET);
+    return next();
+  } catch (error) {
+    const message = error.name === "TokenExpiredError" ? "Access token has expired" : "Invalid access token";
+    return res.status(401).json({ success: false, message });
+  }
+};
+
+export default authenticate;

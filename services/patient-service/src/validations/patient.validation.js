@@ -1,135 +1,145 @@
 import Joi from "joi";
 
-export const createPatientSchema = Joi.object({
-  userId: Joi.string()
-    .hex()
-    .length(24)
-    .required(),
+const objectIdSchema = Joi.string().hex().length(24);
 
-  firstName: Joi.string()
-    .trim()
-    .min(2)
-    .max(50)
-    .required(),
+const bloodGroupSchema = Joi.string().valid(
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-"
+);
 
-  lastName: Joi.string()
-    .trim()
-    .min(2)
-    .max(50)
-    .required(),
+const genderSchema = Joi.string().valid(
+  "MALE",
+  "FEMALE",
+  "OTHER",
+  "PREFER_NOT_TO_SAY"
+);
 
-  dateOfBirth: Joi.date()
-    .max("now")
-    .required(),
+const addressCreateSchema = Joi.object({
+  line1: Joi.string().trim().min(2).max(120).required(),
+  line2: Joi.string().trim().max(120).allow("", null),
+  city: Joi.string().trim().min(2).max(80).required(),
+  state: Joi.string().trim().min(2).max(80).required(),
+  postalCode: Joi.string().trim().min(2).max(20).required(),
+  country: Joi.string().trim().min(2).max(80).required(),
+});
 
-  gender: Joi.string()
-    .valid("MALE", "FEMALE", "OTHER")
-    .required(),
+const addressUpdateSchema = Joi.object({
+  line1: Joi.string().trim().min(2).max(120),
+  line2: Joi.string().trim().max(120).allow("", null),
+  city: Joi.string().trim().min(2).max(80),
+  state: Joi.string().trim().min(2).max(80),
+  postalCode: Joi.string().trim().min(2).max(20),
+  country: Joi.string().trim().min(2).max(80),
+}).min(1);
 
-  bloodGroup: Joi.string()
-    .valid(
-      "A+",
-      "A-",
-      "B+",
-      "B-",
-      "AB+",
-      "AB-",
-      "O+",
-      "O-"
-    ),
-
+const emergencyContactCreateSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(80).required(),
+  relationship: Joi.string().trim().min(2).max(80).required(),
   phone: Joi.string()
     .trim()
-    .pattern(/^[0-9]{10}$/),
+    .pattern(/^[0-9+\-()\s]{7,20}$/)
+    .required(),
+});
 
-  address: Joi.object({
-    street: Joi.string().trim(),
-    city: Joi.string().trim(),
-    state: Joi.string().trim(),
-    postalCode: Joi.string().trim(),
-    country: Joi.string().trim(),
-  }),
+const emergencyContactUpdateSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(80),
+  relationship: Joi.string().trim().min(2).max(80),
+  phone: Joi.string().trim().pattern(/^[0-9+\-()\s]{7,20}$/),
+}).min(1);
 
-  emergencyContact: Joi.object({
-    name: Joi.string().trim(),
-    relationship: Joi.string().trim(),
-    phone: Joi.string()
-      .trim()
-      .pattern(/^[0-9]{10}$/),
-  }),
+const medicalHistorySchema = Joi.array().items(
+  Joi.object({
+    condition: Joi.string().trim().min(2).max(120).required(),
+    diagnosisDate: Joi.date().max("now"),
+    notes: Joi.string().trim().max(1000).allow("", null),
+  })
+);
 
-  medicalHistory: Joi.array().items(
-    Joi.object({
-      condition: Joi.string().trim(),
-      diagnosisDate: Joi.date().max("now"),
-      notes: Joi.string().trim(),
-    })
-  ),
+const allergySchema = Joi.array().items(
+  Joi.object({
+    substance: Joi.string().trim().min(2).max(120).required(),
+    reaction: Joi.string().trim().max(500).allow("", null),
+    severity: Joi.string().valid("MILD", "MODERATE", "SEVERE"),
+  })
+);
 
-  allergies: Joi.array().items(
-    Joi.object({
-      type: Joi.string().trim(),
-      reaction: Joi.string().trim(),
-    })
-  ),
+const currentMedicationSchema = Joi.array().items(
+  Joi.object({
+    medicationName: Joi.string().trim().min(2).max(120).required(),
+    dosage: Joi.string().trim().min(1).max(80).required(),
+    frequency: Joi.string().trim().min(1).max(80).required(),
+    prescribedBy: Joi.string().trim().max(120).allow("", null),
+    startDate: Joi.date().max("now"),
+    endDate: Joi.date().min(Joi.ref("startDate")).allow(null),
+    notes: Joi.string().trim().max(1000).allow("", null),
+  })
+);
+
+const insuranceSchema = Joi.object({
+  providerName: Joi.string().trim().min(2).max(120),
+  policyNumber: Joi.string().trim().min(2).max(120),
+  memberId: Joi.string().trim().min(2).max(120),
+  groupNumber: Joi.string().trim().min(2).max(120),
+  planType: Joi.string().trim().min(2).max(120),
+  coverageStartDate: Joi.date().max("now"),
+  coverageEndDate: Joi.date().min(Joi.ref("coverageStartDate")),
+  status: Joi.string().valid("ACTIVE", "INACTIVE", "EXPIRED"),
+}).min(1);
+
+export const createPatientSchema = Joi.object({
+  userId: objectIdSchema.required(),
+  firstName: Joi.string().trim().min(2).max(50).required(),
+  lastName: Joi.string().trim().min(2).max(50).required(),
+  dateOfBirth: Joi.date().max("now").required(),
+  gender: genderSchema.required(),
+  bloodGroup: bloodGroupSchema,
+  phone: Joi.string().trim().pattern(/^[0-9+\-()\s]{7,20}$/).required(),
+  address: addressCreateSchema.required(),
+  emergencyContact: emergencyContactCreateSchema.required(),
+  medicalHistory: medicalHistorySchema,
+  allergies: allergySchema,
+  currentMedications: currentMedicationSchema,
+  insurance: insuranceSchema,
+  profileStatus: Joi.string().valid("PENDING", "ACTIVE", "ON_HOLD", "ARCHIVED"),
+  isActive: Joi.boolean(),
+  notes: Joi.string().trim().max(1000),
+  lastReviewedAt: Joi.date().max("now"),
 });
 
 export const updatePatientSchema = Joi.object({
   firstName: Joi.string().trim().min(2).max(50),
-
   lastName: Joi.string().trim().min(2).max(50),
-
   dateOfBirth: Joi.date().max("now"),
+  gender: genderSchema,
+  bloodGroup: bloodGroupSchema,
+  phone: Joi.string().trim().pattern(/^[0-9+\-()\s]{7,20}$/),
+  address: addressUpdateSchema,
+  emergencyContact: emergencyContactUpdateSchema,
+  medicalHistory: medicalHistorySchema,
+  allergies: allergySchema,
+  currentMedications: currentMedicationSchema,
+  insurance: insuranceSchema,
+  profileStatus: Joi.string().valid("PENDING", "ACTIVE", "ON_HOLD", "ARCHIVED"),
+  isActive: Joi.boolean(),
+  notes: Joi.string().trim().max(1000),
+  lastReviewedAt: Joi.date().max("now"),
+}).min(1);
 
-  gender: Joi.string().valid(
-    "MALE",
-    "FEMALE",
-    "OTHER"
-  ),
+export const patientIdSchema = Joi.object({
+  id: objectIdSchema.required(),
+});
 
-  bloodGroup: Joi.string().valid(
-    "A+",
-    "A-",
-    "B+",
-    "B-",
-    "AB+",
-    "AB-",
-    "O+",
-    "O-"
-  ),
+export const patientUserIdSchema = Joi.object({
+  userId: objectIdSchema.required(),
+});
 
-  phone: Joi.string()
-    .trim()
-    .pattern(/^[0-9]{10}$/),
-
-  address: Joi.object({
-    street: Joi.string().trim(),
-    city: Joi.string().trim(),
-    state: Joi.string().trim(),
-    postalCode: Joi.string().trim(),
-    country: Joi.string().trim(),
-  }),
-
-  emergencyContact: Joi.object({
-    name: Joi.string().trim(),
-    relationship: Joi.string().trim(),
-    phone: Joi.string()
-      .trim()
-      .pattern(/^[0-9]{10}$/),
-  }),
-
-  medicalHistory: Joi.array().items(
-    Joi.object({
-      condition: Joi.string().trim(),
-      diagnosisDate: Joi.date().max("now"),
-      notes: Joi.string().trim(),
-    })
-  ),
-
-  allergies: Joi.array().items(
-    Joi.object({
-      type: Joi.string().trim(),
-      reaction: Joi.string().trim(),
-    })
-  ),
+export const paginationSchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(10),
 });
