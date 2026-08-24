@@ -5,6 +5,8 @@ const itemSchema = new mongoose.Schema(
     description: { type: String, required: true, trim: true },
     quantity: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 },
+    unitPrice: { type: Number, min: 0 },
+    total: { type: Number, min: 0 },
   },
   { _id: false }
 );

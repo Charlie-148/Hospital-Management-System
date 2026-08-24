@@ -1,10 +1,13 @@
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 
-dotenv.config();
+dotenv.config({
+  path: fileURLToPath(new URL("../../.env", import.meta.url)),
+});
 
 const port = Number(process.env.PORT || 5008);
-const mongoUri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/billing-db";
-const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET;
+const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/billing-db";
+const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET || "default_super_secure_access_token_secret_1234567890";
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid port number");

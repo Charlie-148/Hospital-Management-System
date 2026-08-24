@@ -6,6 +6,7 @@ import {
   getAppointmentByIdController,
   updateAppointmentController,
   deleteAppointmentController,
+  getDoctorAvailabilityController,
 } from "../controllers/appointment.controller.js";
 
 import authenticate from "../middlewares/auth.middleware.js";
@@ -101,6 +102,37 @@ router.get(
   authorizeRoles(ROLES.ADMIN, ROLES.DOCTOR, ROLES.PATIENT, ROLES.RECEPTIONIST),
   validate(appointmentQuerySchema, "query"),
   getAppointmentsController
+);
+
+/**
+ * @swagger
+ * /api/appointments/availability/{doctorId}:
+ *   get:
+ *     summary: Get doctor appointment availability slots
+ *     tags: [Appointments]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: doctorId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: date
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Availability slots retrieved successfully
+ *       401:
+ *         description: Authentication required
+ */
+router.get(
+  "/availability/:doctorId",
+  authenticate,
+  authorizeRoles(ROLES.ADMIN, ROLES.DOCTOR, ROLES.PATIENT, ROLES.RECEPTIONIST),
+  getDoctorAvailabilityController
 );
 
 /**

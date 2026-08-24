@@ -1,9 +1,7 @@
-import dotenv from "dotenv";
 import app from "./app.js";
+import env from "./config/env.js";
 
-dotenv.config();
-
-const PORT = process.env.PORT || 5000;
+const PORT = env.PORT;
 
 const server = app.listen(PORT, () => {
   console.log(`
@@ -15,18 +13,24 @@ const server = app.listen(PORT, () => {
 `);
 });
 
-process.on("SIGINT", () => {//Triggered when you press Ctrl+C in the terminal.
-  console.log("\nShutting down Gateway...");
-  server.close(() => {
-    console.log("Gateway stopped.");
-    process.exit(0);
-  });
-});
+let shuttingDown = false;
 
-process.on("SIGTERM", () => {//Triggered when Docker, Render, Railway, Kubernetes, etc. stop your application.
-  console.log("\nSIGTERM received.");
+const shutdown = (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n${signal} received. Shutting down Gateway...`);
+
+  const timeout = setTimeout(() => {
+    server.closeAllConnections();
+    process.exit(1);
+  }, env.SHUTDOWN_TIMEOUT_MS);
+
   server.close(() => {
+    clearTimeout(timeout);
     console.log("Gateway stopped.");
     process.exit(0);
   });
-});
+};
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

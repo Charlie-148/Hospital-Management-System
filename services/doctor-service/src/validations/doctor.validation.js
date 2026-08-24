@@ -59,8 +59,9 @@ export const doctorUserIdSchema = Joi.object({
 
 export const doctorQuerySchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
-  limit: Joi.number().integer().min(1).max(100).default(10),
+  limit: Joi.number().integer().min(1).max(200).default(10),
   specialization: Joi.string().trim().min(2).max(80),
   department: Joi.string().trim().min(2).max(80),
+  search: Joi.string().trim().max(100),
   available: Joi.boolean(),
 });

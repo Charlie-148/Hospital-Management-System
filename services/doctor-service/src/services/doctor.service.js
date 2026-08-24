@@ -111,7 +111,7 @@ const formatDoctorForViewer = (doctor, actor) => {
     return doctorObject;
   }
 
-  if (actor.role === ROLES.RECEPTIONIST) {
+  if (actor.role === ROLES.RECEPTIONIST || actor.role === ROLES.PATIENT) {
     return sanitizeForReceptionist(doctorObject);
   }
 
@@ -134,15 +134,25 @@ const buildDoctorFilters = (query) => {
   const filters = {};
 
   if (query.specialization) {
-    filters.specialization = query.specialization;
+    filters.specialization = { $regex: query.specialization, $options: "i" };
   }
 
   if (query.department) {
-    filters.department = query.department;
+    filters.department = { $regex: query.department, $options: "i" };
   }
 
   if (typeof query.available === "boolean") {
     filters.available = query.available;
+  }
+
+  if (query.search) {
+    const regex = { $regex: query.search, $options: "i" };
+    filters.$or = [
+      { firstName: regex },
+      { lastName: regex },
+      { specialization: regex },
+      { department: regex },
+    ];
   }
 
   return filters;
@@ -187,7 +197,7 @@ export const getDoctorByIdService = async (doctorId, actor) => {
   ensureRoleAccess(actor);
   ensureObjectId(doctorId, "doctor ID");
 
-  if (!STAFF_ROLES.includes(actor.role)) {
+  if (![ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(actor.role)) {
     throw new ApiError(403, "Access denied. Insufficient permissions.");
   }
 
@@ -234,7 +244,7 @@ export const getDoctorByUserIdService = async (userId, actor) => {
 export const getDoctorsService = async (query, actor) => {
   ensureRoleAccess(actor);
 
-  if (!STAFF_ROLES.includes(actor.role)) {
+  if (![ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(actor.role)) {
     throw new ApiError(403, "Access denied. Insufficient permissions.");
   }
 
@@ -244,7 +254,9 @@ export const getDoctorsService = async (query, actor) => {
   const filters = buildDoctorFilters(query);
 
   const projection =
-    actor.role === ROLES.RECEPTIONIST ? RECEPTIONIST_SUMMARY_FIELDS : undefined;
+    actor.role === ROLES.RECEPTIONIST || actor.role === ROLES.PATIENT
+      ? RECEPTIONIST_SUMMARY_FIELDS
+      : undefined;
 
   const [doctors, total] = await Promise.all([
     Doctor.find(filters)

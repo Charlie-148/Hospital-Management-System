@@ -4,6 +4,7 @@ import {
   getAppointmentByIdService,
   updateAppointmentService,
   deleteAppointmentService,
+  getDoctorAvailabilityService,
 } from "../services/appointment.service.js";
 
 export const createAppointmentController = async (req, res, next) => {
@@ -50,6 +51,22 @@ export const updateAppointmentController = async (req, res, next) => {
       success: true,
       data: appointment,
       message: "Appointment updated successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getDoctorAvailabilityController = async (req, res, next) => {
+  try {
+    const doctorId = req.params.doctorId || req.params.id;
+    const queryDate = req.query.date;
+    const availability = await getDoctorAvailabilityService(doctorId, queryDate, req.user);
+    return res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: "Doctor availability retrieved successfully",
+      data: availability,
     });
   } catch (error) {
     next(error);

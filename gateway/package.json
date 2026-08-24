@@ -10,6 +10,15 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "cross-env": "^10.1.0"
+    "cors": "^2.8.6",
+    "cross-env": "^10.1.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.0",
+    "helmet": "^8.3.0",
+    "http-proxy-middleware": "^3.0.7",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.11.0",
+    "swagger-ui-express": "^5.0.1"
   }
 }

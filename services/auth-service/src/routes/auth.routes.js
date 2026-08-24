@@ -30,7 +30,7 @@ const router = express.Router();
 
 /**
  * @swagger
- * /api/v1/auth/register:
+ * /api/auth/register:
  *   post:
  *     summary: Register a new user
  *     tags:
@@ -71,7 +71,7 @@ router.post(
 
 /**
  * @swagger
- * /api/v1/auth/login:
+ * /api/auth/login:
  *   post:
  *     summary: Login User
  *     tags:
@@ -102,7 +102,7 @@ router.post(
 
 /**
  * @swagger
- * /api/v1/auth/me:
+ * /api/auth/me:
  *   get:
  *     summary: Current Logged In User
  *     tags:
@@ -120,7 +120,7 @@ router.get("/me", verifyJWT, (req, res) => {
 
 /**
  * @swagger
- * /api/v1/auth/admin:
+ * /api/auth/admin:
  *   get:
  *     summary: Admin Route
  *     tags:
@@ -157,7 +157,7 @@ router.get("/test-email", async (req, res) => {
 
 /**
  * @swagger
- * /api/v1/auth/reset-password:
+ * /api/auth/reset-password:
  *   post:
  *     summary: Reset Password
  *     tags:
@@ -172,7 +172,7 @@ router.post(
 
 /**
  * @swagger
- * /api/v1/auth/verify-otp:
+ * /api/auth/verify-otp:
  *   post:
  *     summary: Verify OTP
  *     tags:
@@ -187,7 +187,7 @@ router.post(
 
 /**
  * @swagger
- * /api/v1/auth/resend-otp:
+ * /api/auth/resend-otp:
  *   post:
  *     summary: Resend OTP
  *     tags:
@@ -202,7 +202,7 @@ router.post(
 
 /**
  * @swagger
- * /api/v1/auth/forgot-password:
+ * /api/auth/forgot-password:
  *   post:
  *     summary: Forgot Password
  *     tags:
@@ -218,7 +218,7 @@ router.post("/refresh-token", refreshAccessToken);
 
 /**
  * @swagger
- * /api/v1/auth/logout:
+ * /api/auth/logout:
  *   post:
  *     summary: Logout User
  *     tags:
@@ -231,7 +231,7 @@ router.post("/logout", verifyJWT, logout);
 
 /**
  * @swagger
- * /api/v1/auth/change-password:
+ * /api/auth/change-password:
  *   post:
  *     summary: Change Password
  *     tags:

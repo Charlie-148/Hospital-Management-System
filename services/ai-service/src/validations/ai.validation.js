@@ -24,3 +24,16 @@ export const prescriptionSummarySchema = Joi.object({
     })
   ).min(1).required(),
 });
+
+export const chatSchema = Joi.object({
+  message: Joi.string().trim().min(1).max(5000).optional(),
+  prompt: Joi.string().trim().min(1).max(5000).optional(),
+  symptoms: Joi.string().trim().min(1).max(5000).optional(),
+  conversation: Joi.array().items(
+    Joi.object({
+      sender: Joi.string().valid("user", "assistant", "system").optional(),
+      text: Joi.string().trim().max(5000).optional(),
+      message: Joi.string().trim().max(5000).optional(),
+    }).unknown(true)
+  ).optional(),
+}).or("message", "prompt", "symptoms");

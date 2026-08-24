@@ -160,7 +160,7 @@ router.post(
 router.get(
   "/",
   authenticate,
-  authorizeRoles(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST),
+  authorizeRoles(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
   validate(doctorQuerySchema, "query"),
   getDoctorsController
 );

@@ -1,13 +1,26 @@
 import Bill from "../models/bill.model.js";
 
+const normalizeItems = (items = []) =>
+  items.map((item) => ({
+    ...item,
+    price: item.price ?? item.unitPrice ?? 0,
+    unitPrice: item.unitPrice ?? item.price ?? 0,
+    total: item.total ?? item.quantity * (item.price ?? item.unitPrice ?? 0),
+  }));
+
 const calculateAmounts = (data) => {
-  const subtotal = data.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  const normalizedItems = normalizeItems(data.items);
+  const subtotal = data.subtotal ?? normalizedItems.reduce((sum, item) => sum + item.quantity * item.price, 0);
   const discount = data.discount || 0;
   const tax = data.tax || 0;
-  return { subtotal, totalAmount: Math.max(0, subtotal - discount + tax) };
+  const totalAmount = data.totalAmount ?? Math.max(0, subtotal - discount + tax);
+  return { items: normalizedItems, subtotal, totalAmount };
 };
 
-export const createBill = (data) => Bill.create({ ...data, ...calculateAmounts(data) });
+export const createBill = (data) => {
+  const { items, subtotal, totalAmount } = calculateAmounts(data);
+  return Bill.create({ ...data, items, subtotal, totalAmount });
+};
 
 export const getBills = async ({ page, limit, ...filters }) => {
   const [bills, total] = await Promise.all([
@@ -23,13 +36,18 @@ export const getBillsByField = (field, value) => Bill.find({ [field]: value }).s
 export const updateBill = async (id, data) => {
   const current = await Bill.findById(id).lean();
   if (!current) return null;
+  const { items, subtotal, totalAmount } = calculateAmounts({
+    items: data.items || current.items,
+    subtotal: data.subtotal,
+    discount: data.discount ?? current.discount,
+    tax: data.tax ?? current.tax,
+    totalAmount: data.totalAmount,
+  });
   const updated = {
     ...data,
-    ...calculateAmounts({
-      items: data.items || current.items,
-      discount: data.discount ?? current.discount,
-      tax: data.tax ?? current.tax,
-    }),
+    items,
+    subtotal,
+    totalAmount,
   };
   return Bill.findByIdAndUpdate(id, updated, { new: true, runValidators: true }).select("-__v").lean();
 };

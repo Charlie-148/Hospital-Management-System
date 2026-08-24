@@ -9,7 +9,7 @@ app.get("/health", (req, res) => {
   res.json({
     success: true,
     service: "Patient Service",
-    status: "UP"
+    status: "UP",
   });
 });
 

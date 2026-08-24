@@ -187,3 +187,85 @@ export const deleteAppointmentService = async (appointmentId, actor) => {
   await appointment.deleteOne();
   return appointment;
 };
+
+/* ---------------- Get Doctor Availability Slots ---------------- */
+
+export const getDoctorAvailabilityService = async (doctorId, queryDate, actor) => {
+  ensureObjectId(doctorId, "doctor ID");
+
+  // Determine target date (default to today or parsed query date)
+  let targetDate = new Date();
+  if (queryDate) {
+    const parsed = new Date(queryDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      targetDate = parsed;
+    }
+  }
+
+  const yyyy = targetDate.getFullYear();
+  const mm = String(targetDate.getMonth() + 1).padStart(2, "0");
+  const dd = String(targetDate.getDate()).padStart(2, "0");
+  const dateString = `${yyyy}-${mm}-${dd}`;
+
+  const startOfDay = new Date(targetDate);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date(targetDate);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  // Fetch all SCHEDULED appointments for this doctor on target date
+  const existingAppointments = await Appointment.find({
+    doctorId,
+    scheduledAt: { $gte: startOfDay, $lte: endOfDay },
+    status: "SCHEDULED",
+  }).lean();
+
+  const bookedTimestamps = existingAppointments.map((a) => new Date(a.scheduledAt).getTime());
+
+  // Consultation time slot definitions (09:00 AM to 05:00 PM)
+  const slotDefinitions = [
+    { hour: 9, minute: 0, label: "09:00 AM" },
+    { hour: 9, minute: 30, label: "09:30 AM" },
+    { hour: 10, minute: 0, label: "10:00 AM" },
+    { hour: 10, minute: 30, label: "10:30 AM" },
+    { hour: 11, minute: 0, label: "11:00 AM" },
+    { hour: 11, minute: 30, label: "11:30 AM" },
+    { hour: 14, minute: 0, label: "02:00 PM" },
+    { hour: 14, minute: 30, label: "02:30 PM" },
+    { hour: 15, minute: 0, label: "03:00 PM" },
+    { hour: 15, minute: 30, label: "03:30 PM" },
+    { hour: 16, minute: 0, label: "04:00 PM" },
+    { hour: 16, minute: 30, label: "04:30 PM" },
+  ];
+
+  const nowTime = Date.now();
+
+  const slots = slotDefinitions.map((def) => {
+    const slotDate = new Date(targetDate);
+    slotDate.setHours(def.hour, def.minute, 0, 0);
+    const slotTime = slotDate.getTime();
+
+    // Check if conflicting with any existing scheduled appointment within 25 minutes
+    const isBooked = bookedTimestamps.some((booked) => Math.abs(booked - slotTime) < 25 * 60 * 1000);
+    const isPast = slotTime < nowTime;
+    const available = !isBooked && !isPast;
+
+    return {
+      time: def.label,
+      scheduledAt: slotDate.toISOString(),
+      available,
+      reason: isBooked ? "Booked" : isPast ? "Past" : "Available",
+    };
+  });
+
+  const availableSlots = slots.filter((s) => s.available);
+
+  return {
+    doctorId,
+    date: dateString,
+    isAvailable: true,
+    totalSlots: slots.length,
+    availableCount: availableSlots.length,
+    slots,
+  };
+};

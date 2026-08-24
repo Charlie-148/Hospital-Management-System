@@ -1,13 +1,17 @@
 import { z } from "zod";
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 
-dotenv.config();
+dotenv.config({
+  path: fileURLToPath(new URL("../../.env", import.meta.url)),
+});
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.string().default("5004"),
   MONGO_URI: z.string().min(1),
   ACCESS_TOKEN_SECRET: z.string().min(32),
+  DOCTOR_SERVICE_URL: z.string().optional().default("http://localhost:5003"),
   SWAGGER_SERVER_URL: z.string().optional().default(""),
   CORS_ORIGINS: z.string().optional().default("http://localhost:5173,http://localhost:5174"),
   REQUEST_BODY_LIMIT: z.string().optional().default("2mb"),
