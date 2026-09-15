@@ -1,12 +1,16 @@
 import { createClient } from "redis";
 import logger from "../utils/logger.js";
 
-const redisClient = createClient({
-  socket: {
-    host: process.env.REDIS_HOST,
-    port: Number(process.env.REDIS_PORT),
-  },
-});
+const redisOptions = process.env.REDIS_URL
+  ? { url: process.env.REDIS_URL }
+  : {
+      socket: {
+        host: process.env.REDIS_HOST || "localhost",
+        port: Number(process.env.REDIS_PORT) || 6379,
+      },
+    };
+
+const redisClient = createClient(redisOptions);
 
 redisClient.on("connect", () => {
   logger.info("Redis Connected Successfully");

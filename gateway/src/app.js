@@ -29,7 +29,7 @@ const rateLimitResponse = {
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 200,
+  limit: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => req.path === "/health" || req.path.startsWith("/api-docs"),
@@ -37,8 +37,8 @@ const limiter = rateLimit({
 });
 
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
+  windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  limit: Math.max(env.AUTH_RATE_LIMIT_MAX, 500),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => res.status(429).json(rateLimitResponse),

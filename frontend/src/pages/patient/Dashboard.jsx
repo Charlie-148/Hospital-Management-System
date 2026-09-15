@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useAIChat } from '../../context/AIChatContext';
 import { patientsApi } from '../../api/patients.api';
 import { appointmentsApi } from '../../api/appointments.api';
-import { medicalRecordsApi } from '../../api/medicalRecords.api';
 import { billingApi } from '../../api/billing.api';
 import { doctorsApi } from '../../api/doctors.api';
 import Card from '../../components/ui/Card';
@@ -13,29 +13,27 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorState from '../../components/common/ErrorState';
 import {
   Calendar,
-  FileText,
   CreditCard,
   User,
   Plus,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
   Clock,
   RefreshCw,
   Stethoscope,
-  AlertCircle,
   Activity,
+  CheckCircle2,
 } from 'lucide-react';
 import { formatDateTime, formatDate, formatCurrency } from '../../utils/formatters';
 
 export const PatientDashboard = () => {
   const { user } = useAuth();
+  const { openChat } = useAIChat();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [patientProfile, setPatientProfile] = useState(null);
   const [appointments, setAppointments] = useState([]);
-  const [records, setRecords] = useState([]);
   const [bills, setBills] = useState([]);
   const [doctorMap, setDoctorMap] = useState({});
 
@@ -81,7 +79,6 @@ export const PatientDashboard = () => {
           setAppointments(Array.isArray(items) ? items : []);
         })
         .catch(async () => {
-          // Fallback without query params if needed
           try {
             const fallback = await appointmentsApi.getAppointments({ limit: 10 });
             const items = fallback?.data || [];
@@ -91,25 +88,7 @@ export const PatientDashboard = () => {
           }
         });
 
-      // 4. Fetch patient medical records
-      const recsPromise = medicalRecordsApi
-        .getMedicalRecords({ patientId: patientDbId, limit: 10 })
-        .then((res) => {
-          const items = res?.data?.records || res?.records || (Array.isArray(res?.data) ? res.data : []);
-          setRecords(Array.isArray(items) ? items : []);
-        })
-        .catch(async () => {
-          // Fallback to patient-specific endpoint
-          try {
-            const fallback = await medicalRecordsApi.getPatientMedicalRecords(patientDbId);
-            const items = fallback?.data || (Array.isArray(fallback) ? fallback : []);
-            setRecords(Array.isArray(items) ? items : []);
-          } catch {
-            setRecords([]);
-          }
-        });
-
-      // 5. Fetch patient bills
+      // 4. Fetch patient bills
       const billsPromise = billingApi
         .getBills({ patientId: patientDbId, limit: 10 })
         .then((res) => {
@@ -126,7 +105,7 @@ export const PatientDashboard = () => {
           }
         });
 
-      await Promise.allSettled([doctorsPromise, aptsPromise, recsPromise, billsPromise]);
+      await Promise.allSettled([doctorsPromise, aptsPromise, billsPromise]);
     } catch (err) {
       setError(err.userMessage || 'Failed to load patient dashboard data');
     } finally {
@@ -142,7 +121,7 @@ export const PatientDashboard = () => {
   }, [user, fetchPatientData]);
 
   if (loading) {
-    return <LoadingSpinner message="Loading your health portal & records..." size="lg" className="min-h-[400px]" />;
+    return <LoadingSpinner message="Loading your health portal..." size="lg" className="min-h-[400px]" />;
   }
 
   if (error) {
@@ -168,7 +147,7 @@ export const PatientDashboard = () => {
             )}
           </div>
           <p className="text-sky-100 text-sm mt-1">
-            Your personal patient health portal, clinical records & billing history
+            Your personal patient health portal, appointments & billing history
           </p>
         </div>
         <div className="flex items-center space-x-3">
@@ -187,16 +166,20 @@ export const PatientDashboard = () => {
               Book Appointment
             </Button>
           </Link>
-          <Link to="/ai">
-            <Button variant="secondary" size="sm" icon={Sparkles} className="bg-white/15 text-white hover:bg-white/25 border-transparent">
-              AI Assistant
-            </Button>
-          </Link>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Sparkles}
+            onClick={openChat}
+            className="bg-white/15 text-white hover:bg-white/25 border-transparent"
+          >
+            AI Assistant
+          </Button>
         </div>
       </div>
 
       {/* Patient Summary Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <Card className="border-l-4 border-l-sky-500">
           <div className="flex items-center justify-between">
             <div>
@@ -210,23 +193,6 @@ export const PatientDashboard = () => {
           <div className="mt-4 pt-3 border-t border-slate-100">
             <Link to="/appointments" className="text-xs text-sky-600 font-medium hover:underline flex items-center">
               View appointments <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Link>
-          </div>
-        </Card>
-
-        <Card className="border-l-4 border-l-emerald-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase text-slate-500 tracking-wider">Medical Records</p>
-              <h3 className="text-2xl font-bold text-slate-900 mt-1">{records.length}</h3>
-            </div>
-            <div className="w-12 h-12 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <FileText className="w-6 h-6" />
-            </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <Link to="/medical-records" className="text-xs text-emerald-600 font-medium hover:underline flex items-center">
-              View medical history <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Link>
           </div>
         </Card>
@@ -294,7 +260,7 @@ export const PatientDashboard = () => {
         </Card>
       )}
 
-      {/* Main Grid: Appointments & Medical Records */}
+      {/* Appointments & Hospital Doctors Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Appointments */}
         <Card
@@ -360,81 +326,44 @@ export const PatientDashboard = () => {
           )}
         </Card>
 
-        {/* Medical Records Section */}
+        {/* Quick Help & Doctor Directory Link */}
         <Card
-          title="Recent Medical Records"
-          subtitle="Diagnoses, symptoms and prescribed clinical treatments"
-          action={
-            <Link to="/medical-records">
-              <Button variant="ghost" size="sm">
-                View All Records
-              </Button>
-            </Link>
-          }
+          title="Hospital Specialists & Support"
+          subtitle="Explore available doctors or talk with the AI assistant"
         >
-          {records.length === 0 ? (
-            <div className="text-center py-8">
-              <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm font-medium text-slate-600">No medical records found</p>
-              <p className="text-xs text-slate-400 mt-1">Clinical records will appear after your doctor consultations.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {records.map((rec) => (
-                <div
-                  key={rec._id}
-                  className="p-4 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-colors shadow-xs"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h4 className="text-sm font-bold text-slate-900">{rec.diagnosis}</h4>
-                        <span className="bg-emerald-50 text-emerald-700 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-emerald-200">
-                          {rec.status || 'ACTIVE'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-indigo-700 font-medium mt-1 flex items-center">
-                        <Stethoscope className="w-3.5 h-3.5 mr-1" />
-                        {doctorMap[rec.doctorId] || 'Consulting Specialist'}
-                      </p>
-                    </div>
-                    <span className="text-[11px] text-slate-400 whitespace-nowrap">{formatDate(rec.createdAt)}</span>
-                  </div>
-
-                  {rec.symptoms && (
-                    <p className="text-xs text-slate-600 mt-2 bg-slate-50 p-2 rounded border border-slate-100">
-                      <span className="font-semibold text-slate-700">Symptoms:</span> {rec.symptoms}
-                    </p>
-                  )}
-
-                  {rec.treatment && (
-                    <p className="text-xs text-slate-600 mt-1.5 bg-slate-50 p-2 rounded border border-slate-100">
-                      <span className="font-semibold text-slate-700">Treatment:</span> {rec.treatment}
-                    </p>
-                  )}
-
-                  {Array.isArray(rec.medications) && rec.medications.length > 0 && (
-                    <div className="mt-2 text-xs">
-                      <span className="font-semibold text-slate-700">Medications: </span>
-                      <span className="text-slate-600">
-                        {rec.medications.map((m) => `${m.name} ${m.dosage || ''} (${m.frequency || ''})`).join(', ')}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400 font-mono">Record ID: {rec._id}</span>
-                    <Link
-                      to={`/medical-records/${rec._id}`}
-                      className="text-xs text-sky-600 hover:text-sky-800 font-semibold flex items-center"
-                    >
-                      Full Details <ArrowRight className="w-3 h-3 ml-1" />
-                    </Link>
-                  </div>
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-lg bg-sky-50 border border-sky-100 flex items-start space-x-3">
+              <Stethoscope className="w-5 h-5 text-sky-600 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <h4 className="font-semibold text-slate-900 text-sm">Find Hospital Doctors</h4>
+                <p className="text-slate-600 mt-0.5">
+                  Browse over 90 verified specialists across Cardiology, Orthopedics, Pediatrics, Neurology, and more.
+                </p>
+                <div className="mt-2.5">
+                  <Link to="/doctors">
+                    <Button variant="primary" size="sm">
+                      Browse Doctors Directory
+                    </Button>
+                  </Link>
                 </div>
-              ))}
+              </div>
             </div>
-          )}
+
+            <div className="p-4 rounded-lg bg-indigo-50 border border-indigo-100 flex items-start space-x-3">
+              <Sparkles className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <h4 className="font-semibold text-slate-900 text-sm">AI Health Assistant</h4>
+                <p className="text-slate-600 mt-0.5">
+                  Describe your symptoms and receive instant specialty guidance and doctor recommendations.
+                </p>
+                <div className="mt-2.5">
+                  <Button variant="secondary" size="sm" onClick={openChat}>
+                    Open AI Assistant
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
         </Card>
       </div>
 

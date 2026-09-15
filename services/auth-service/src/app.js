@@ -153,6 +153,7 @@ app.use((err, req, res, next) => {
     success: false,
     statusCode: err.statusCode || 500,
     message: err.message || "Internal Server Error",
+    data: err.data !== undefined ? err.data : null,
     stack:
       process.env.NODE_ENV === "development" ? err.stack : undefined,
   });

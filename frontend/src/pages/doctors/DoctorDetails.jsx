@@ -195,11 +195,11 @@ export const DoctorDetails = () => {
               </Link>
 
               <Link
-                to="/ai"
+                to="/doctors"
                 className="p-4 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors block text-xs"
               >
-                <h4 className="font-semibold text-slate-800 text-sm mb-1">AI Assistant</h4>
-                <p className="text-slate-500">Summarize records and consult medical reference tools</p>
+                <h4 className="font-semibold text-slate-800 text-sm mb-1">Doctors Directory</h4>
+                <p className="text-slate-500">Explore specialists across all medical departments</p>
               </Link>
             </div>
           </Card>

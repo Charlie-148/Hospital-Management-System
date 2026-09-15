@@ -1,12 +1,12 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useAIChat } from '../../context/AIChatContext';
 import {
   LayoutDashboard,
   Users,
   Stethoscope,
   Calendar,
-  FileText,
   Bell,
   CreditCard,
   Sparkles,
@@ -15,6 +15,7 @@ import {
 
 export const Sidebar = ({ isOpen, onClose }) => {
   const { user } = useAuth();
+  const { openChat } = useAIChat();
   const role = user?.role?.toUpperCase();
 
   const getDashboardPath = () => {
@@ -49,19 +50,13 @@ export const Sidebar = ({ isOpen, onClose }) => {
       label: 'Doctors',
       path: '/doctors',
       icon: Stethoscope,
-      roles: ['ADMIN', 'RECEPTIONIST'],
+      roles: ['ADMIN', 'PATIENT', 'RECEPTIONIST'],
     },
     {
       label: 'Appointments',
       path: '/appointments',
       icon: Calendar,
       roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST'],
-    },
-    {
-      label: 'Medical Records',
-      path: '/medical-records',
-      icon: FileText,
-      roles: ['ADMIN', 'DOCTOR', 'PATIENT'],
     },
     {
       label: 'Billing & Invoices',
@@ -75,17 +70,16 @@ export const Sidebar = ({ isOpen, onClose }) => {
       icon: Bell,
       roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST'],
     },
-    {
-      label: 'AI Assistant',
-      path: '/ai',
-      icon: Sparkles,
-      roles: ['ADMIN', 'DOCTOR', 'PATIENT'],
-    },
   ];
 
   const filteredNavItems = navItems.filter(
     (item) => !item.roles || item.roles.includes(role)
   );
+
+  const handleAiAssistantClick = () => {
+    openChat();
+    if (window.innerWidth < 1024) onClose();
+  };
 
   return (
     <>
@@ -143,6 +137,20 @@ export const Sidebar = ({ isOpen, onClose }) => {
               </NavLink>
             );
           })}
+
+          {/* Dedicated AI Assistant Button for Patients (Opens Right-Side Assistant) */}
+          {role === 'PATIENT' && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleAiAssistantClick}
+                className="w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-semibold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 hover:text-white transition-colors border border-indigo-700/50 shadow-xs group"
+              >
+                <Sparkles className="w-5 h-5 mr-3 text-indigo-400 group-hover:text-indigo-200 flex-shrink-0" />
+                <span>AI Health Assistant</span>
+              </button>
+            </div>
+          )}
         </nav>
 
         {/* Bottom Role Info */}

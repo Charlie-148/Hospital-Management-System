@@ -23,6 +23,8 @@ const envSchema = z.object({
   REFRESH_TOKEN_SECRET: z.string().min(32),
 
   RESEND_API_KEY: z.string().min(1),
+
+  RESEND_FROM_EMAIL: z.string().default("onboarding@resend.dev"),
 });
 
 const parsed = envSchema.safeParse(process.env);

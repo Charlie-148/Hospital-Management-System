@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { Activity, Lock, Mail, AlertCircle } from 'lucide-react';
+import { authApi } from '../../api/auth.api';
+import { Activity, Lock, Mail, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Input from '../../components/ui/Input';
 
@@ -10,9 +11,16 @@ export const Login = () => {
   const location = useLocation();
   const { login, isAuthenticated, user } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(
+    location.state?.registered
+      ? 'Registration successful! Please check your email for the verification code.'
+      : location.state?.verified
+      ? 'Email verified successfully! Please sign in with your password.'
+      : ''
+  );
   const [loading, setLoading] = useState(false);
 
   // If already authenticated, redirect
@@ -24,7 +32,7 @@ export const Login = () => {
 
   const redirectByRole = (role) => {
     const from = location.state?.from?.pathname;
-    if (from && from !== '/login' && from !== '/unauthorized') {
+    if (from && from !== '/login' && from !== '/unauthorized' && from !== '/register' && from !== '/verify-otp') {
       navigate(from, { replace: true });
       return;
     }
@@ -51,6 +59,7 @@ export const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
 
     if (!email.trim() || !password) {
       setError('Please enter both email and password.');
@@ -73,6 +82,11 @@ export const Login = () => {
     }
   };
 
+  const isUnverifiedError =
+    error.toLowerCase().includes('verify your email') ||
+    error.toLowerCase().includes('not been verified') ||
+    error.toLowerCase().includes('unverified');
+
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
@@ -85,16 +99,58 @@ export const Login = () => {
           MediFlow Hospital System
         </h2>
         <p className="mt-1 text-center text-sm text-slate-600">
-          Sign in to access your dashboard
+          Sign in to access your dashboard & health portal
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-sm border border-slate-200 rounded-xl sm:px-10">
+          {success && (
+            <div className="mb-5 p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start text-emerald-700 text-xs">
+              <CheckCircle2 className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
+              <span>{success}</span>
+            </div>
+          )}
+
           {error && (
-            <div className="mb-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start text-rose-700 text-xs">
-              <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="mb-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+              <div className="flex items-start">
+                <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+
+              {isUnverifiedError && (
+                <div className="mt-3 pt-3 border-t border-rose-200/80 flex items-center justify-between gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="text-xs py-1"
+                    onClick={() =>
+                      navigate('/verify-otp', { state: { email: email.trim() } })
+                    }
+                  >
+                    Verify Account
+                  </Button>
+                  <button
+                    type="button"
+                    className="text-xs text-rose-800 font-semibold hover:underline"
+                    onClick={async () => {
+                      try {
+                        await authApi.resendOtp({ email: email.trim() });
+                        navigate('/verify-otp', {
+                          state: { email: email.trim(), registered: true },
+                        });
+                      } catch {
+                        navigate('/verify-otp', {
+                          state: { email: email.trim() },
+                        });
+                      }
+                    }}
+                  >
+                    Resend OTP
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -137,13 +193,14 @@ export const Login = () => {
             </div>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-slate-200">
-            <p className="text-xs text-slate-500 font-medium mb-2 text-center">
-              API Gateway Target:
+          {/* Register Call to Action */}
+          <div className="mt-6 pt-6 border-t border-slate-200 text-center">
+            <p className="text-sm text-slate-600">
+              Don't have an account?{' '}
+              <Link to="/register" className="font-semibold text-sky-600 hover:text-sky-800 hover:underline">
+                Register as a Patient
+              </Link>
             </p>
-            <div className="p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono text-slate-600 text-center">
-              {import.meta.env.VITE_API_URL || 'http://localhost:5000'}
-            </div>
           </div>
         </div>
       </div>

@@ -9,6 +9,8 @@ import RoleRoute from './RoleRoute';
 
 // Auth Pages
 import Login from '../pages/auth/Login';
+import Register from '../pages/auth/Register';
+import VerifyOtp from '../pages/auth/VerifyOtp';
 import Unauthorized from '../pages/auth/Unauthorized';
 
 // Dashboards
@@ -24,12 +26,9 @@ import DoctorsList from '../pages/doctors/DoctorsList';
 import DoctorDetails from '../pages/doctors/DoctorDetails';
 import AppointmentsList from '../pages/appointments/AppointmentsList';
 import AppointmentDetails from '../pages/appointments/AppointmentDetails';
-import MedicalRecordsList from '../pages/medical-records/MedicalRecordsList';
-import MedicalRecordDetails from '../pages/medical-records/MedicalRecordDetails';
 import NotificationsList from '../pages/notifications/NotificationsList';
 import BillingList from '../pages/billing/BillingList';
 import BillDetails from '../pages/billing/BillDetails';
-import AiAssistant from '../pages/ai/AiAssistant';
 
 // Root Redirect Helper
 const RootRedirect = () => {
@@ -57,6 +56,8 @@ export const AppRoutes = () => {
     <Routes>
       {/* Public Routes */}
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/verify-otp" element={<VerifyOtp />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
 
       {/* Root Route -> Redirect based on Auth & Role */}
@@ -158,24 +159,6 @@ export const AppRoutes = () => {
           }
         />
 
-        {/* Medical Records Module */}
-        <Route
-          path="/medical-records"
-          element={
-            <RoleRoute allowedRoles={['ADMIN', 'DOCTOR', 'PATIENT']}>
-              <MedicalRecordsList />
-            </RoleRoute>
-          }
-        />
-        <Route
-          path="/medical-records/:id"
-          element={
-            <RoleRoute allowedRoles={['ADMIN', 'DOCTOR', 'PATIENT']}>
-              <MedicalRecordDetails />
-            </RoleRoute>
-          }
-        />
-
         {/* Notifications Module */}
         <Route
           path="/notifications"
@@ -200,16 +183,6 @@ export const AppRoutes = () => {
           element={
             <RoleRoute allowedRoles={['ADMIN', 'PATIENT', 'RECEPTIONIST']}>
               <BillDetails />
-            </RoleRoute>
-          }
-        />
-
-        {/* AI Assistant Module */}
-        <Route
-          path="/ai"
-          element={
-            <RoleRoute allowedRoles={['ADMIN', 'DOCTOR', 'PATIENT']}>
-              <AiAssistant />
             </RoleRoute>
           }
         />

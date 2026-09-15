@@ -87,9 +87,9 @@ export const PatientDetails = () => {
               Appointments
             </Button>
           </Link>
-          <Link to={`/medical-records?patientId=${patient._id}`}>
-            <Button variant="secondary" size="sm" icon={FileText}>
-              Medical Records
+          <Link to={`/bills?patientId=${patient._id}`}>
+            <Button variant="secondary" size="sm" icon={CreditCard}>
+              Billing & Invoices
             </Button>
           </Link>
         </div>

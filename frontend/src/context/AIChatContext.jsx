@@ -6,7 +6,7 @@ const AIChatContext = createContext(null);
 const INITIAL_MESSAGE = {
   id: 'msg-init',
   sender: 'assistant',
-  text: 'Hello! I am your HMS Clinical Assistant. You can describe your symptoms, ask which medical specialist to consult, or inquire about available doctors. How can I help you today?',
+  text: 'Hello! I am your HMS Clinical Health Assistant. You can describe your symptoms in detail, ask which medical specialist to consult, or inquire about available doctors in our hospital. How can I help you today?',
   timestamp: new Date().toISOString(),
   isError: false,
   recommendations: [],
@@ -66,13 +66,13 @@ export const AIChatProvider = ({ children }) => {
     setError(null);
 
     try {
-      // Build clean conversation history from the latest messages reference
+      // Build full conversation history from the latest messages reference without arbitrary slicing
       const conversationHistory = messagesRef.current
         .filter((m) => !m.isError && m.id !== 'msg-init')
-        .slice(-6)
+        .slice(-8)
         .map((m) => ({
           sender: m.sender,
-          text: (m.text || '').slice(0, 1000),
+          text: m.text || '',
         }));
 
       const response = await aiApi.sendChatMessage(text, conversationHistory);
@@ -109,7 +109,7 @@ export const AIChatProvider = ({ children }) => {
       if (status === 401) {
         errorMessageText = 'Authentication required. Please log in again.';
       } else if (status === 429) {
-        errorMessageText = 'Too many requests. Please wait a moment.';
+        errorMessageText = 'The AI service is temporarily unavailable because its usage limit has been reached. Please try again later.';
       } else if (status === 503) {
         errorMessageText = 'AI Assistant is temporarily unavailable. Please try again later.';
       } else if (status >= 500) {

@@ -10,7 +10,7 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -k --prefix \"[{name}]\" --names \"Gateway,Auth,Patients,Doctors,Appointments,Medical-Records,Notifications,Billing,AI,Frontend\" -c \"cyan.bold,blue.bold,green.bold,magenta.bold,yellow.bold,red.bold,cyan,blue,magenta,green\" \"npm run dev:gateway\" \"npm run dev:auth\" \"npm run dev:patients\" \"npm run dev:doctors\" \"npm run dev:appointments\" \"npm run dev:medical-records\" \"npm run dev:notifications\" \"npm run dev:billing\" \"npm run dev:ai\" \"npm run dev:frontend\"",
+    "dev": "concurrently -k --prefix \"[{name}]\" --names \"Gateway,Auth,Patients,Doctors,Appointments,Medical-Records,Notifications,Billing,AI,Frontend\" -c \"cyan.bold,blue.bold,green.bold,magenta.bold,yellow.bold,red.bold,cyan,blue,magenta,green\" \"docker start mongodb \" \" docker start hospital-cache \" \"npm run dev:gateway\" \"npm run dev:auth\" \"npm run dev:patients\" \"npm run dev:doctors\" \"npm run dev:appointments\" \"npm run dev:medical-records\" \"npm run dev:notifications\" \"npm run dev:billing\" \"npm run dev:ai\" \"npm run dev:frontend\"",
     "dev:gateway": "npm --prefix gateway run dev",
     "dev:auth": "npm --prefix services/auth-service run dev",
     "dev:patients": "npm --prefix services/patient-service run dev",
