@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 // Load environment variables if available
 dotenv.config();
 
-const AUTH_MONGO_URI = process.env.AUTH_MONGO_URI || "mongodb://localhost:27017/auth-db";
-const DOCTOR_MONGO_URI = process.env.DOCTOR_MONGO_URI || "mongodb://localhost:27017/doctor-db";
-const PATIENT_MONGO_URI = process.env.PATIENT_MONGO_URI || "mongodb://localhost:27017/patient-db";
+const ATLAS_BASE = "mongodb+srv://suryansh9088_db_user:13e4SgdTP5Pcjdri@cluster0.mnd7c5i.mongodb.net";
+const AUTH_MONGO_URI = process.env.AUTH_MONGO_URI || `${ATLAS_BASE}/auth-db?retryWrites=true&w=majority`;
+const DOCTOR_MONGO_URI = process.env.DOCTOR_MONGO_URI || `${ATLAS_BASE}/doctor-db?retryWrites=true&w=majority`;
+const PATIENT_MONGO_URI = process.env.PATIENT_MONGO_URI || `${ATLAS_BASE}/patient-db?retryWrites=true&w=majority`;
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -49,6 +50,7 @@ const doctorSchema = new mongoose.Schema(
     lastName: { type: String, required: true, trim: true },
     specialization: { type: String, required: true, trim: true, index: true },
     qualification: { type: String, required: true, trim: true },
+    appointmentCharges: { type: Number, min: 0, max: 20, default: 20 },
     licenseNumber: { type: String, required: true, unique: true, trim: true, index: true },
     phone: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true, index: true },
@@ -653,6 +655,7 @@ async function seedDatabase(options = {}) {
           lastName,
           specialization: spec.title,
           qualification: spec.qual,
+          appointmentCharges: Math.min(20, 10 + (doctorNameIdx % 11)),
           licenseNumber,
           phone,
           email: docEmail,

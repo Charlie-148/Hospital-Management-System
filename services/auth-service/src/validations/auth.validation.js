@@ -30,6 +30,18 @@ export const registerSchema = z.object({
     .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit Indian mobile number")
     .optional(),
 
+  gender: z
+    .enum(["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"], {
+      errorMap: () => ({ message: "Gender must be Male, Female, or Other" }),
+    })
+    .optional(),
+
+  dob: z.string().trim().optional(),
+
+  dateOfBirth: z.string().trim().optional(),
+
+  bloodGroup: z.string().trim().default("Don't Know").optional(),
+
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -40,7 +52,7 @@ export const registerSchema = z.object({
     ),
 
   role: z.enum(
-    ["ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST"],
+    ["ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST", "NURSE"],
     {
       errorMap: () => ({
         message: "Invalid role",

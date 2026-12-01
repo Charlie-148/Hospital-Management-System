@@ -21,9 +21,49 @@ const appointmentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["SCHEDULED", "COMPLETED", "CANCELLED", "NO_SHOW"],
+      enum: ["SCHEDULED", "COMPLETED", "CANCELLED", "NO_SHOW", "EXPIRED"],
       default: "SCHEDULED",
       index: true,
+    },
+    reminder1DaySent: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    reminderSameDaySent: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    patientEmail: {
+      type: String,
+      trim: true,
+    },
+    patientPhone: {
+      type: String,
+      trim: true,
+    },
+    doctorName: {
+      type: String,
+      trim: true,
+    },
+    doctorSpecialization: {
+      type: String,
+      trim: true,
+    },
+    doctorDepartment: {
+      type: String,
+      trim: true,
+    },
+    appointmentCharges: {
+      type: Number,
+      min: 5,
+      max: 30,
+      default: 15,
+    },
+    patientName: {
+      type: String,
+      trim: true,
     },
     reason: {
       type: String,

@@ -22,6 +22,7 @@ export const BillDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const canMarkPaid = ['ADMIN', 'RECEPTIONIST'].includes(user?.role?.toUpperCase());
   const [bill, setBill] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -89,7 +90,7 @@ export const BillDetails = () => {
         </div>
 
         <div className="flex items-center space-x-2">
-          {bill.paymentStatus !== 'PAID' && (
+          {bill.paymentStatus !== 'PAID' && canMarkPaid && (
             <Button
               variant="primary"
               size="sm"
@@ -99,6 +100,11 @@ export const BillDetails = () => {
             >
               Mark Paid
             </Button>
+          )}
+          {bill.paymentStatus !== 'PAID' && !canMarkPaid && (
+            <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+              Payment Pending (Cashier Only)
+            </span>
           )}
           <Button
             variant="outline"

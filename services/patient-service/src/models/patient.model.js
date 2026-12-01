@@ -40,6 +40,10 @@ const patientSchema = new mongoose.Schema(
     bloodGroup: {
       type: String,
       enum: [
+        "Don't Know",
+        "Unknown",
+        "UNKNOWN",
+        "DONT_KNOW",
         "A+",
         "A-",
         "B+",
@@ -49,6 +53,7 @@ const patientSchema = new mongoose.Schema(
         "O+",
         "O-",
       ],
+      default: "Don't Know",
     },
 
     phone: {

@@ -170,6 +170,92 @@ const getUpdateFieldsForRole = (role) => {
   return UPDATE_FIELDS_BY_ROLE[role] || [];
 };
 
+/* ---------------- Doctor Treated Patients Scoping ---------------- */
+
+const getDoctorProfileAndTreatedPatientIds = async (doctorUserId) => {
+  try {
+    const client = mongoose.connection.client;
+    if (!client) return [];
+
+    const doctorDb = client.db("doctor-db");
+    const doctorDoc = await doctorDb.collection("doctors").findOne({
+      $or: [
+        { userId: doctorUserId },
+        { userId: mongoose.isValidObjectId(doctorUserId) ? new mongoose.Types.ObjectId(doctorUserId) : null },
+        { _id: mongoose.isValidObjectId(doctorUserId) ? new mongoose.Types.ObjectId(doctorUserId) : null },
+      ].filter(Boolean),
+    });
+
+    const doctorIds = [doctorUserId];
+    if (doctorDoc?._id) {
+      doctorIds.push(doctorDoc._id);
+      doctorIds.push(String(doctorDoc._id));
+    }
+    if (doctorDoc?.userId) {
+      doctorIds.push(doctorDoc.userId);
+      doctorIds.push(String(doctorDoc.userId));
+    }
+
+    const patientIdStrings = new Set();
+
+    // 1. Appointments treated or scheduled with this doctor
+    const appointments = await client
+      .db("appointment-db")
+      .collection("appointments")
+      .find({
+        $or: [
+          { doctorId: { $in: doctorIds } },
+          { createdBy: { $in: doctorIds } },
+        ],
+      })
+      .project({ patientId: 1 })
+      .toArray();
+
+    appointments.forEach((a) => {
+      if (a.patientId) patientIdStrings.add(String(a.patientId));
+    });
+
+    // 2. Medical records treated by this doctor
+    const records = await client
+      .db("medical-record-db")
+      .collection("medicalrecords")
+      .find({
+        $or: [
+          { doctorId: { $in: doctorIds } },
+          { createdBy: { $in: doctorIds } },
+        ],
+      })
+      .project({ patientId: 1 })
+      .toArray();
+
+    records.forEach((r) => {
+      if (r.patientId) patientIdStrings.add(String(r.patientId));
+    });
+
+    // 3. Prescriptions prescribed by this doctor
+    const prescriptions = await client
+      .db("prescription-db")
+      .collection("prescriptions")
+      .find({
+        $or: [
+          { doctorId: { $in: doctorIds } },
+          { createdBy: { $in: doctorIds } },
+        ],
+      })
+      .project({ patientId: 1 })
+      .toArray();
+
+    prescriptions.forEach((p) => {
+      if (p.patientId) patientIdStrings.add(String(p.patientId));
+    });
+
+    return Array.from(patientIdStrings);
+  } catch (err) {
+    console.warn("[Patient Service] Error resolving treated patients for doctor:", err.message);
+    return [];
+  }
+};
+
 /* ---------------- Create Patient ---------------- */
 
 export const createPatientService = async (data, actor) => {
@@ -217,6 +303,16 @@ export const getPatientByIdService = async (patientId, actor) => {
     throw new ApiError(403, "You can only access your own patient profile");
   }
 
+  if (actor.role === ROLES.DOCTOR) {
+    const treatedPatientIds = await getDoctorProfileAndTreatedPatientIds(actor.id);
+    if (!treatedPatientIds.includes(String(patientId))) {
+      throw new ApiError(
+        403,
+        "Access denied. You can only view details of patients you have treated."
+      );
+    }
+  }
+
   return formatPatientForViewer(patient, actor);
 };
 
@@ -238,6 +334,16 @@ export const getPatientByUserIdService = async (userId, actor) => {
     throw new ApiError(404, "Patient not found");
   }
 
+  if (actor.role === ROLES.DOCTOR) {
+    const treatedPatientIds = await getDoctorProfileAndTreatedPatientIds(actor.id);
+    if (!treatedPatientIds.includes(String(patient._id))) {
+      throw new ApiError(
+        403,
+        "Access denied. You can only view details of patients you have treated."
+      );
+    }
+  }
+
   return formatPatientForViewer(patient, actor);
 };
 
@@ -257,14 +363,36 @@ export const getPatientsService = async (query, actor) => {
   const projection =
     actor.role === ROLES.RECEPTIONIST ? RECEPTIONIST_SUMMARY_FIELDS : undefined;
 
+  const filters = {};
+
+  if (actor.role === ROLES.DOCTOR) {
+    const treatedPatientIds = await getDoctorProfileAndTreatedPatientIds(actor.id);
+    const validObjectIds = treatedPatientIds
+      .filter((id) => mongoose.isValidObjectId(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    if (!validObjectIds.length) {
+      return {
+        patients: [],
+        pagination: {
+          page,
+          limit,
+          total: 0,
+          pages: 1,
+        },
+      };
+    }
+    filters._id = { $in: validObjectIds };
+  }
+
   const [patients, total] = await Promise.all([
-    Patient.find({})
+    Patient.find(filters)
       .select(projection)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
-    Patient.countDocuments({}),
+    Patient.countDocuments(filters),
   ]);
 
   return {
@@ -303,6 +431,16 @@ export const updatePatientService = async (
     String(actor.id) !== String(patient.userId)
   ) {
     throw new ApiError(403, "You can only update your own patient profile");
+  }
+
+  if (actor.role === ROLES.DOCTOR) {
+    const treatedPatientIds = await getDoctorProfileAndTreatedPatientIds(actor.id);
+    if (!treatedPatientIds.includes(String(patientId))) {
+      throw new ApiError(
+        403,
+        "Access denied. You can only update details of patients you have treated."
+      );
+    }
   }
 
   const allowedFields = getUpdateFieldsForRole(actor.role);

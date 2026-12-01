@@ -6,13 +6,17 @@ const ai = new GoogleGenAI({
   apiKey: env.GEMINI_API_KEY,
 });
 
-const askAi = async (prompt) => {
+const askAi = async (prompt, timeoutMs = 15000) => {
   try {
-    const response = await ai.models.generateContent({
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Gemini API call timed out")), timeoutMs)
+    );
+    const genPromise = ai.models.generateContent({
       model: "gemini-3.6-flash",
       contents: prompt,
     });
 
+    const response = await Promise.race([genPromise, timeoutPromise]);
     return response.text?.trim() || "";
   } catch (err) {
     console.warn("[AI Service] External Gemini API call bypassed or limited:", err.message);
@@ -465,10 +469,7 @@ const extractClinicalContext = (userText, conversation = []) => {
   };
 };
 
-export const chatWithAi = async (input, userToken) => {
-  const userText = input.message || input.prompt || input.symptoms || "";
-  const conversation = Array.isArray(input.conversation) ? input.conversation : [];
-
+const ruleBasedChatFallback = (userText, conversation, allDoctors) => {
   // Step 1: Clinical Context Analysis
   const context = extractClinicalContext(userText, conversation);
 
@@ -523,8 +524,7 @@ How can I assist you today?`;
     };
   }
 
-  // Step 2: Fetch Matching Available Doctors from Doctor Service Database
-  const allDoctors = await fetchDoctorsFromService(userToken);
+  // Step 2: Match Doctors by specialty keywords
   const targetSpecialty = (context.specialty || "").toLowerCase();
   const targetDept = (context.department || "").toLowerCase();
   const keywords = Array.isArray(context.keywords) ? context.keywords.map((k) => String(k).toLowerCase()) : [];
@@ -546,7 +546,6 @@ How can I assist you today?`;
     });
   }
 
-  // Fallback if no specific specialty match: list available general physicians
   if (matchedDoctors.length === 0 && allDoctors.length > 0) {
     matchedDoctors = allDoctors.filter((doc) =>
       doc.available !== false &&
@@ -557,7 +556,6 @@ How can I assist you today?`;
     }
   }
 
-  // Sort available doctors first by experience
   const sortedDoctors = matchedDoctors.sort((a, b) => {
     if (a.available === b.available) {
       return (b.experience || 0) - (a.experience || 0);
@@ -581,7 +579,6 @@ How can I assist you today?`;
     matchRank: idx === 0 ? "Best match" : idx === 1 ? "Good match" : "Alternative",
   }));
 
-  // Step 3: Compose Detailed, Cautious Clinical Explanation
   const profile = context.profile || SPECIALTY_PROFILES.GeneralMedicine;
   const specialtyTitle = profile.specialty;
 
@@ -606,7 +603,6 @@ How can I assist you today?`;
 
   explanationIntro += `### Recommended Specialty\nBased on the symptoms described, **${specialtyTitle}** is the appropriate medical specialty. A qualified doctor should examine you in person and perform any necessary diagnostic tests for an accurate diagnosis.\n\n`;
 
-  // Doctors list
   let doctorsSection = `### Available ${specialtyTitle} Doctors (Hospital Database)\n`;
   if (topDoctors.length > 0) {
     const availableDocs = topDoctors.filter((d) => d.available !== false);
@@ -632,14 +628,12 @@ How can I assist you today?`;
     doctorsSection += `There are currently no open slots in ${specialtyTitle}. You may schedule an evaluation with a **General Physician** who can examine you and provide an internal hospital referral.\n\n`;
   }
 
-  // Meanwhile guidance
   let meanwhileSection = `### What You Can Do Meanwhile\n`;
   profile.meanwhile.forEach((pt) => {
     meanwhileSection += `• ${pt}\n`;
   });
   meanwhileSection += `\n`;
 
-  // Medication Notice & Safety
   const medSection = `### Medication Safety\n${profile.medication}\n\n`;
   const safetySection = `### Safety Warning & Urgent Care\n${profile.safety}\n\n`;
   const disclaimerSection = `---\n*Disclaimer: This analysis is for educational and guidance purposes only and does not constitute a confirmed medical diagnosis. Please consult a licensed medical professional for personal clinical assessment.*`;
@@ -656,4 +650,130 @@ How can I assist you today?`;
     safetyWarning: profile.safety,
     disclaimer: "Informational only • Does not replace clinical diagnosis.",
   };
+};
+
+export const chatWithAi = async (input, userToken) => {
+  const userText = input.message || input.prompt || input.symptoms || "";
+  const conversation = Array.isArray(input.conversation) ? input.conversation : [];
+
+  // Fetch verified doctors from live Doctor Service
+  const allDoctors = await fetchDoctorsFromService(userToken);
+
+  // 1. Primary Engine: Google Gemini 3.6 Flash LLM
+  try {
+    const conversationHistoryText = conversation
+      .slice(-6)
+      .map((c) => `${c.sender === "user" ? "Patient" : "Assistant"}: ${c.text || ""}`)
+      .join("\n");
+
+    const prompt = `You are an intelligent, empathetic Clinical AI Assistant for the Hospital Management System.
+Patient conversation history:
+${conversationHistoryText || "(No previous messages)"}
+
+Current Patient Message:
+"${userText}"
+
+Instructions:
+1. Provide a compassionate, clinically sound, concise, and structured response in Markdown (aim for 150-250 words so the patient receives prompt guidance).
+   - If the patient describes symptoms: explain potential causes in patient-friendly terms (non-diagnostic), practical self-care / meanwhile actions, and red-flag warning signs that require emergency attention.
+   - If the patient asks about medications, safety, diet, disease prevention, appointments, or general health: answer directly and clearly with safe guidance.
+   - If the patient is merely greeting: greet them warmly and offer specific examples of how you can assist them.
+2. At the very end of your response, output a single JSON block wrapped in \`\`\`json ... \`\`\` with:
+{
+  "isEmergency": boolean (true if symptoms describe life-threatening emergency e.g. severe chest pain radiating to arm, acute shortness of breath, sudden facial droop or weakness, severe trauma, anaphylaxis),
+  "specialty": string or null (primary medical specialty recommended for in-person evaluation, e.g. "Cardiology", "Orthopedics", "Dermatology", "Neurology", "Pediatrics", "Gastroenterology", "Pulmonology", "ENT", "Ophthalmology", "General Medicine", etc.),
+  "meanwhileGuidance": array of 2-4 practical advice strings,
+  "medicationNotice": string or null (short note on medication safety or warnings),
+  "safetyWarning": string or null (urgent warning signs)
+}`;
+
+    const geminiRaw = await askAi(prompt);
+    if (geminiRaw && geminiRaw.trim().length > 0) {
+      let structuredData = {
+        isEmergency: false,
+        specialty: null,
+        meanwhileGuidance: [],
+        medicationNotice: null,
+        safetyWarning: null,
+      };
+
+      let cleanedMarkdown = geminiRaw;
+      const jsonMatch = geminiRaw.match(/```json\s*([\s\S]*?)\s*```/);
+      if (jsonMatch) {
+        try {
+          structuredData = JSON.parse(jsonMatch[1]);
+          cleanedMarkdown = geminiRaw.replace(/```json\s*[\s\S]*?\s*```/, "").trim();
+        } catch (e) {
+          console.warn("[AI Service] Could not parse JSON block from Gemini output:", e.message);
+        }
+      }
+
+      // Step 3: Match real doctors from the database based on detected specialty
+      const targetSpecialty = (structuredData.specialty || "").toLowerCase().trim();
+      let matchedDoctors = [];
+
+      if (targetSpecialty) {
+        matchedDoctors = allDoctors.filter((doc) => {
+          const docSpec = (doc.specialization || "").toLowerCase();
+          const docDept = (doc.department || "").toLowerCase();
+          return (
+            docSpec.includes(targetSpecialty) ||
+            targetSpecialty.includes(docSpec) ||
+            docDept.includes(targetSpecialty) ||
+            targetSpecialty.includes(docDept)
+          );
+        });
+      }
+
+      // If no direct specialty match but it was a clinical inquiry, match General Medicine or top available doctors
+      if (matchedDoctors.length === 0 && targetSpecialty && allDoctors.length > 0) {
+        matchedDoctors = allDoctors.filter((doc) =>
+          doc.available !== false &&
+          (doc.specialization?.toLowerCase().includes("general") || doc.department?.toLowerCase().includes("medicine"))
+        );
+        if (matchedDoctors.length === 0) {
+          matchedDoctors = allDoctors.slice(0, 4);
+        }
+      }
+
+      // Sort available first, then experience
+      const sortedDocs = matchedDoctors.sort((a, b) => {
+        if (a.available === b.available) {
+          return (b.experience || 0) - (a.experience || 0);
+        }
+        return a.available ? -1 : 1;
+      });
+
+      const topDoctors = sortedDocs.slice(0, 4);
+      const structuredRecommendations = topDoctors.map((doc, idx) => ({
+        doctorId: doc._id || doc.id,
+        name: `Dr. ${doc.firstName} ${doc.lastName}`,
+        specialization: doc.specialization,
+        department: doc.department,
+        qualification: doc.qualification,
+        experience: doc.experience,
+        available: doc.available !== false,
+        phone: doc.phone,
+        email: doc.email,
+        location: doc.address ? `${doc.address.city}, ${doc.address.state}` : "Main Hospital Campus",
+        matchRank: idx === 0 ? "Best match" : idx === 1 ? "Good match" : "Alternative",
+      }));
+
+      return {
+        text: cleanedMarkdown,
+        specialty: structuredData.specialty || null,
+        isEmergency: Boolean(structuredData.isEmergency),
+        recommendations: structuredRecommendations,
+        meanwhileGuidance: Array.isArray(structuredData.meanwhileGuidance) ? structuredData.meanwhileGuidance : [],
+        medicationNotice: structuredData.medicationNotice || null,
+        safetyWarning: structuredData.safetyWarning || null,
+        disclaimer: "Informational guidance • Doctor recommendations from live database • Non-diagnostic.",
+      };
+    }
+  } catch (aiErr) {
+    console.warn("[AI Service] Gemini call failed, using rule-based clinical engine:", aiErr.message);
+  }
+
+  // 2. Resilient Fallback Engine
+  return ruleBasedChatFallback(userText, conversation, allDoctors);
 };

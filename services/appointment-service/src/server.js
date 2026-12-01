@@ -2,10 +2,17 @@ import app from "./app.js";
 import connectDB from "./config/db.js";
 import logger from "./utils/logger.js";
 import env from "./config/env.js";
+import { runAppointmentBackgroundJobs } from "./utils/appointmentNotifier.js";
 
 const PORT = env.PORT;
 
 await connectDB();
+
+// Run appointment TTL expiry and reminder jobs on startup & every 5 minutes
+runAppointmentBackgroundJobs().catch(() => {});
+const jobsInterval = setInterval(() => {
+  runAppointmentBackgroundJobs().catch(() => {});
+}, 5 * 60 * 1000);
 
 const server = app.listen(PORT, () => {
   logger.info(
@@ -14,6 +21,7 @@ const server = app.listen(PORT, () => {
 });
 
 process.on("SIGINT", () => {
+  clearInterval(jobsInterval);
   logger.info("Shutting down Appointment Service...");
 
   server.close(() => {
@@ -23,6 +31,7 @@ process.on("SIGINT", () => {
 });
 
 process.on("SIGTERM", () => {
+  clearInterval(jobsInterval);
   logger.info("SIGTERM received.");
 
   server.close(() => {

@@ -145,14 +145,69 @@ const buildDoctorFilters = (query) => {
     filters.available = query.available;
   }
 
-  if (query.search) {
-    const regex = { $regex: query.search, $options: "i" };
-    filters.$or = [
-      { firstName: regex },
-      { lastName: regex },
-      { specialization: regex },
-      { department: regex },
+  if (query.search && query.search.trim()) {
+    const rawSearch = query.search.trim();
+    // Strip common doctor title prefixes: "Dr.", "Dr ", "Doctor "
+    const cleanedSearch = rawSearch.replace(/^(dr\.?|doctor)\s+/i, "").trim();
+    const escapeRegex = (str) => str.replace(/[-\[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const escapedRaw = escapeRegex(rawSearch);
+    const escapedClean = escapeRegex(cleanedSearch);
+
+    const terms = cleanedSearch.split(/\s+/).filter(Boolean).map(escapeRegex);
+
+    const orConditions = [
+      { firstName: { $regex: escapedClean || escapedRaw, $options: "i" } },
+      { lastName: { $regex: escapedClean || escapedRaw, $options: "i" } },
+      { specialization: { $regex: escapedRaw, $options: "i" } },
+      { department: { $regex: escapedRaw, $options: "i" } },
+      { email: { $regex: escapedRaw, $options: "i" } },
+      // Full name concatenated without title: "Ethan Hawthorne"
+      {
+        $expr: {
+          $regexMatch: {
+            input: { $concat: ["$firstName", " ", "$lastName"] },
+            regex: escapedClean || escapedRaw,
+            options: "i",
+          },
+        },
+      },
+      // Full name with "Dr. ": "Dr. Ethan Hawthorne"
+      {
+        $expr: {
+          $regexMatch: {
+            input: { $concat: ["Dr. ", "$firstName", " ", "$lastName"] },
+            regex: escapedRaw,
+            options: "i",
+          },
+        },
+      },
+      // Full name with "Dr ": "Dr Ethan Hawthorne"
+      {
+        $expr: {
+          $regexMatch: {
+            input: { $concat: ["Dr ", "$firstName", " ", "$lastName"] },
+            regex: escapedRaw,
+            options: "i",
+          },
+        },
+      },
     ];
+
+    // If multiple words were entered (e.g. "Ethan Hawthorne"), match doctors where all words appear
+    if (terms.length > 1) {
+      orConditions.push({
+        $and: terms.map((t) => ({
+          $or: [
+            { firstName: { $regex: t, $options: "i" } },
+            { lastName: { $regex: t, $options: "i" } },
+            { specialization: { $regex: t, $options: "i" } },
+            { department: { $regex: t, $options: "i" } },
+          ],
+        })),
+      });
+    }
+
+    filters.$or = orConditions;
   }
 
   return filters;

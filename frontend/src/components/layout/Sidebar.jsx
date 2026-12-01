@@ -10,6 +10,9 @@ import {
   Bell,
   CreditCard,
   Sparkles,
+  ClipboardList,
+  UserCheck,
+  CalendarOff,
   X,
 } from 'lucide-react';
 
@@ -28,6 +31,11 @@ export const Sidebar = ({ isOpen, onClose }) => {
         return '/patient/dashboard';
       case 'RECEPTIONIST':
         return '/receptionist/dashboard';
+      case 'NURSE':
+      case 'PHARMACIST':
+      case 'LAB_TECHNICIAN':
+      case 'STAFF':
+        return '/staff/dashboard';
       default:
         return '/login';
     }
@@ -38,7 +46,19 @@ export const Sidebar = ({ isOpen, onClose }) => {
       label: 'Dashboard',
       path: getDashboardPath(),
       icon: LayoutDashboard,
-      roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST'],
+      roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST', 'NURSE', 'PHARMACIST', 'LAB_TECHNICIAN', 'STAFF'],
+    },
+    {
+      label: 'HR & Approvals',
+      path: '/admin/hr',
+      icon: UserCheck,
+      roles: ['ADMIN'],
+    },
+    {
+      label: 'Leave Portal',
+      path: '/staff/leave',
+      icon: CalendarOff,
+      roles: ['DOCTOR', 'RECEPTIONIST', 'NURSE', 'PHARMACIST', 'LAB_TECHNICIAN', 'STAFF'],
     },
     {
       label: 'Patients',
@@ -59,6 +79,12 @@ export const Sidebar = ({ isOpen, onClose }) => {
       roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST'],
     },
     {
+      label: 'Medical Records',
+      path: '/medical-records',
+      icon: ClipboardList,
+      roles: ['ADMIN', 'DOCTOR', 'PATIENT'],
+    },
+    {
       label: 'Billing & Invoices',
       path: '/bills',
       icon: CreditCard,
@@ -68,7 +94,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
       label: 'Notifications',
       path: '/notifications',
       icon: Bell,
-      roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST'],
+      roles: ['ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST', 'NURSE', 'PHARMACIST', 'LAB_TECHNICIAN', 'STAFF'],
     },
   ];
 

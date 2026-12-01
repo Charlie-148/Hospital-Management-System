@@ -29,6 +29,22 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
 
+    gender: {
+      type: String,
+      enum: ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"],
+      default: "OTHER",
+    },
+
+    dateOfBirth: {
+      type: Date,
+      default: null,
+    },
+
+    bloodGroup: {
+      type: String,
+      default: "Don't Know",
+    },
+
     password: {
       type: String,
       required: true,
@@ -37,7 +53,16 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST"],
+      enum: [
+        "ADMIN",
+        "DOCTOR",
+        "PATIENT",
+        "RECEPTIONIST",
+        "NURSE",
+        "PHARMACIST",
+        "LAB_TECHNICIAN",
+        "STAFF",
+      ],
       default: "PATIENT",
     },
 

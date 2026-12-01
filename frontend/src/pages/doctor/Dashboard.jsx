@@ -17,6 +17,7 @@ import {
   Stethoscope,
   RefreshCw,
   CheckCircle2,
+  CalendarOff,
 } from 'lucide-react';
 import { formatDateTime, formatDate } from '../../utils/formatters';
 
@@ -126,6 +127,16 @@ export const DoctorDashboard = () => {
           </p>
         </div>
         <div className="flex items-center space-x-3">
+          <Link to="/staff/leave">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={CalendarOff}
+              className="bg-white/15 text-white hover:bg-white/25 border-transparent"
+            >
+              Apply for Leave
+            </Button>
+          </Link>
           <Button
             variant="ghost"
             size="sm"

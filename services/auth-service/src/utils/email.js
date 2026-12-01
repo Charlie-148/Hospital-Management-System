@@ -1,18 +1,22 @@
 import nodemailer from "nodemailer";
 import { Resend } from "resend";
+import env from "../config/env.js";
 
 let cachedTransporter = null;
 
 const getTransporter = () => {
   if (cachedTransporter) return cachedTransporter;
 
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT) || 587;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASSWORD;
-  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const host = env.SMTP_HOST || process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(env.SMTP_PORT || process.env.SMTP_PORT) || 465;
+  const user = env.SMTP_USER || process.env.SMTP_USER;
+  const pass = env.SMTP_PASSWORD || process.env.SMTP_PASSWORD;
+  const secure =
+    env.SMTP_SECURE === "true" ||
+    process.env.SMTP_SECURE === "true" ||
+    port === 465;
 
-  if (host && user && pass) {
+  if (user && pass) {
     cachedTransporter = nodemailer.createTransport({
       host,
       port,
@@ -25,84 +29,96 @@ const getTransporter = () => {
     return cachedTransporter;
   }
 
-  // Also support standard service shorthand like service: 'gmail'
-  if (process.env.SMTP_SERVICE === "gmail" && user && pass) {
-    cachedTransporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user,
-        pass,
-      },
-    });
-    return cachedTransporter;
-  }
-
   return null;
 };
 
-export const sendEmail = async ({ to, subject, html, text }) => {
+export const sendEmail = async ({ to, subject, html, text, otp }) => {
+  const recipient = (to || "").trim().toLowerCase();
+
+  // Strict policy: Never send OTPs or verification codes to host email suryansh1807@gmail.com
+  if (recipient === "suryansh1807@gmail.com") {
+    console.warn(`[Email Service] Blocked OTP/Verification dispatch to host address: ${recipient}. Must only be sent to user's personal email.`);
+    return { success: false, blocked: true, message: "Blocked dispatch to host address" };
+  }
+
+  const smtpUser = env.SMTP_USER || process.env.SMTP_USER;
   const from =
-    process.env.RESEND_FROM_EMAIL ||
-    process.env.EMAIL_FROM ||
+    env.MAIL_FROM ||
     process.env.MAIL_FROM ||
-    "onboarding@resend.dev";
+    (smtpUser ? `Hospital Management System <${smtpUser}>` : "onboarding@resend.dev");
+
   const transporter = getTransporter();
 
-  // 1. If SMTP Transporter is configured (e.g. Gmail / SendGrid / Custom SMTP)
+  // 1. Primary: SMTP Transporter (e.g. Gmail App Password) - sends to ANY user-provided email
   if (transporter) {
     try {
+      console.log(`[Email Service] Dispatching email to: ${recipient} via SMTP...`);
       const info = await transporter.sendMail({
         from,
-        to,
+        to: recipient,
         subject,
         text,
         html,
       });
+
+      console.log(
+        `[Email Service] Email delivered to ${recipient} successfully | MessageId: ${info.messageId}`
+      );
+
+      if (process.env.NODE_ENV !== "production") {
+        console.info(
+          `\n============================================================\n` +
+          `📬 [Email Service] [OTP DISPATCHED]\n` +
+          `   Recipient: ${recipient}\n` +
+          `   Subject:   ${subject}\n` +
+          (otp ? `   🔑 OTP:     ${otp}\n` : "") +
+          `============================================================\n`
+        );
+      }
+
       return { success: true, provider: "smtp", messageId: info.messageId };
     } catch (error) {
-      console.error("[Email Service] SMTP dispatch error:", error.message);
-      throw error;
+      console.warn(`[Email Service] SMTP dispatch error to ${recipient}:`, error.message);
     }
   }
 
-  // 2. If Resend API Key is configured
-  const resendApiKey = process.env.RESEND_API_KEY;
+  // 2. Secondary: Resend API Key (Fallback)
+  const resendApiKey = env.RESEND_API_KEY || process.env.RESEND_API_KEY;
   if (resendApiKey && resendApiKey !== "your-resend-api-key") {
     try {
       const resend = new Resend(resendApiKey);
       const response = await resend.emails.send({
-        from,
-        to,
+        from: env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
+        to: recipient,
         subject,
         html,
         text: text || subject,
       });
 
-      if (response?.error) {
-        console.error("[Resend API Error]:", response.error);
-        const err = new Error(
-          response.error.message || "Failed to send email via Resend"
-        );
-        err.statusCode = response.error.statusCode || 502;
-        err.data = response.error;
-        throw err;
+      if (!response?.error) {
+        console.log(`[Email Service] Delivered via Resend to ${recipient}`);
+        return { success: true, provider: "resend", id: response?.data?.id };
       }
-
-      return { success: true, provider: "resend", id: response?.data?.id };
+      console.warn("[Email Service] Resend API error:", response.error.message || response.error);
     } catch (error) {
-      if (error.statusCode) {
-        throw error;
-      }
-      console.error("[Email Service] Resend API dispatch error:", error.message);
-      const err = new Error(error.message || "Failed to send email via Resend");
-      err.statusCode = 502;
-      throw err;
+      console.warn("[Email Service] Resend API dispatch error:", error.message);
     }
   }
 
-  // 3. Fallback when credentials are not yet configured in local test
-  console.warn(`[Email Service] No active SMTP/Resend credentials configured. Verification email simulated to: ${to}`);
-  return { success: true, simulated: true };
+  // 3. Fallback in development mode
+  if (process.env.NODE_ENV !== "production") {
+    console.info(
+      `\n============================================================\n` +
+      `📬 [Email Service] [DEV SIMULATED DELIVERY]\n` +
+      `   Recipient: ${recipient}\n` +
+      `   Subject:   ${subject}\n` +
+      (otp ? `   🔑 OTP:     ${otp}\n` : `   Message:   ${text || "HTML content"}\n`) +
+      `============================================================\n`
+    );
+    return { success: true, simulated: true };
+  }
+
+  throw new Error("Unable to send email: All email providers failed");
 };
 
 export const sendVerificationEmail = async ({ to, firstName, otp }) => {
@@ -131,5 +147,5 @@ export const sendVerificationEmail = async ({ to, firstName, otp }) => {
     </div>
   `;
 
-  return sendEmail({ to, subject, html, text });
+  return sendEmail({ to, subject, html, text, otp });
 };

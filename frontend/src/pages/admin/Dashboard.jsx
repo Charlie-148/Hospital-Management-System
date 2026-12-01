@@ -21,6 +21,7 @@ import {
   Receipt,
   UserPlus,
   Building,
+  UserCheck,
 } from 'lucide-react';
 import { formatDate, formatDateTime, formatCurrency } from '../../utils/formatters';
 
@@ -50,8 +51,8 @@ export const AdminDashboard = () => {
 
     try {
       const [patientsRes, doctorsRes, appointmentsRes, billsRes] = await Promise.allSettled([
-        patientsApi.getPatients({ limit: 100 }),
-        doctorsApi.getDoctors({ limit: 100 }),
+        patientsApi.getPatients({ limit: 200 }),
+        doctorsApi.getDoctors({ limit: 200 }),
         appointmentsApi.getAppointments({ limit: 10 }),
         billingApi.getBills({ limit: 10 }),
       ]);
@@ -159,6 +160,16 @@ export const AdminDashboard = () => {
           </p>
         </div>
         <div className="flex items-center space-x-3">
+          <Link to="/admin/hr">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={UserCheck}
+              className="bg-white text-sky-900 hover:bg-sky-50 border-transparent shadow"
+            >
+              HR & Approvals
+            </Button>
+          </Link>
           <Button
             variant="ghost"
             size="sm"

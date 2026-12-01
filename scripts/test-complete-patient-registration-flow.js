@@ -10,7 +10,8 @@ async function testCompletePatientRegistrationFlow() {
   console.log('      END-TO-END PATIENT REGISTRATION -> REDIS OTP -> LOGIN     ');
   console.log('================================================================\n');
 
-  await mongoose.connect('mongodb://localhost:27017/auth-db');
+  const authUri = process.env.AUTH_MONGO_URI || 'mongodb+srv://suryansh9088_db_user:13e4SgdTP5Pcjdri@cluster0.mnd7c5i.mongodb.net/auth-db?retryWrites=true&w=majority';
+  await mongoose.connect(authUri);
 
   const redis = createClient({
     socket: { host: 'localhost', port: 6379 },

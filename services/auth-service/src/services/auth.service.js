@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
+import Otp from "../models/otp.model.js";
 import ApiError from "../utils/ApiError.js";
 import {
   generateAccessToken,
@@ -21,9 +23,14 @@ import {
 ========================================================================= */
 export const sendEmailOtpService = async (email) => {
   const normalizedEmail = (email || "").trim().toLowerCase();
+  console.log(`[Auth Service] Processing Email OTP request for: ${normalizedEmail}`);
 
   if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     throw new ApiError(400, "Please enter a valid email address");
+  }
+
+  if (normalizedEmail === "suryansh1807@gmail.com") {
+    throw new ApiError(400, "Please provide your personal email address for verification.");
   }
 
   // Check if account already exists
@@ -34,7 +41,7 @@ export const sendEmailOtpService = async (email) => {
 
   const redis = getRedisClient();
 
-  // Check 60-second cooldown in Redis
+  // Check 60-second cooldown in Redis or MongoDB
   try {
     if (redis?.isOpen) {
       const cooldown = await redis.get(`otp:email:cooldown:${normalizedEmail}`);
@@ -54,7 +61,7 @@ export const sendEmailOtpService = async (email) => {
   const otp = generateOTP();
   const otpHash = hashOTP(otp);
 
-  // Dispatch Email FIRST - if dispatch fails, do NOT store OTP or set cooldown in Redis
+  // Dispatch Email to the user-provided email address
   try {
     await sendVerificationEmail({
       to: normalizedEmail,
@@ -63,10 +70,10 @@ export const sendEmailOtpService = async (email) => {
     });
   } catch (err) {
     console.error("[Auth Service] Email dispatch error:", err.message);
-    throw new ApiError(502, "Unable to send verification email");
+    throw new ApiError(502, "Unable to send verification email to this address");
   }
 
-  // Store in Redis with TTL 600s (10 minutes) ONLY after successful email dispatch
+  // Store in Redis with TTL 600s (10 minutes)
   try {
     if (redis?.isOpen) {
       await redis.set(`otp:email:${normalizedEmail}`, otpHash, { EX: 600 });
@@ -77,8 +84,24 @@ export const sendEmailOtpService = async (email) => {
     console.warn("[Auth Service] Redis Email OTP warning:", err.message);
   }
 
+  // Also persist in MongoDB Otp model as reliable fallback
+  try {
+    await Otp.findOneAndUpdate(
+      { email: normalizedEmail },
+      {
+        otpHash,
+        attempts: 0,
+        verified: false,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      },
+      { upsert: true, new: true }
+    );
+  } catch (err) {
+    console.warn("[Auth Service] MongoDB Otp store warning:", err.message);
+  }
+
   return {
-    message: "OTP sent successfully",
+    message: "OTP sent successfully to your email address",
     email: normalizedEmail,
   };
 };
@@ -98,6 +121,7 @@ export const verifyEmailOtpService = async ({ email, otp }) => {
   let storedHash = null;
   let attempts = 0;
 
+  // 1. Check Redis first
   try {
     if (redis?.isOpen) {
       storedHash = await redis.get(`otp:email:${normalizedEmail}`);
@@ -106,6 +130,23 @@ export const verifyEmailOtpService = async ({ email, otp }) => {
     }
   } catch (err) {
     console.warn("[Auth Service] Redis retrieval error:", err.message);
+  }
+
+  // 2. Check MongoDB Otp fallback if not in Redis
+  let mongoOtpRecord = null;
+  if (!storedHash) {
+    try {
+      mongoOtpRecord = await Otp.findOne({
+        email: normalizedEmail,
+        expiresAt: { $gt: new Date() },
+      });
+      if (mongoOtpRecord) {
+        storedHash = mongoOtpRecord.otpHash;
+        attempts = mongoOtpRecord.attempts || 0;
+      }
+    } catch (err) {
+      console.warn("[Auth Service] MongoDB Otp retrieval error:", err.message);
+    }
   }
 
   if (!storedHash) {
@@ -117,6 +158,7 @@ export const verifyEmailOtpService = async ({ email, otp }) => {
       if (redis?.isOpen) {
         await redis.del(`otp:email:${normalizedEmail}`);
       }
+      await Otp.deleteOne({ email: normalizedEmail });
     } catch (e) {}
     throw new ApiError(429, "Maximum attempts reached. Please request a new Email OTP.");
   }
@@ -129,8 +171,9 @@ export const verifyEmailOtpService = async ({ email, otp }) => {
         await redis.incr(`otp:email:attempts:${normalizedEmail}`);
         await redis.expire(`otp:email:attempts:${normalizedEmail}`, 600);
       }
+      await Otp.updateOne({ email: normalizedEmail }, { $inc: { attempts: 1 } });
     } catch (e) {}
-    throw new ApiError(400, "Invalid email OTP");
+    throw new ApiError(400, "Invalid email OTP code. Please try again.");
   }
 
   // Mark email as verified in Redis for 30 minutes
@@ -140,6 +183,17 @@ export const verifyEmailOtpService = async ({ email, otp }) => {
       await redis.del(`otp:email:${normalizedEmail}`);
       await redis.del(`otp:email:attempts:${normalizedEmail}`);
     }
+  } catch (e) {}
+
+  // Mark email as verified in MongoDB Otp for 30 minutes
+  try {
+    await Otp.findOneAndUpdate(
+      { email: normalizedEmail },
+      {
+        verified: true,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      }
+    );
   } catch (e) {}
 
   return {
@@ -279,10 +333,10 @@ export const verifyMobileOtpService = async ({ mobile, otp }) => {
 };
 
 /* =========================================================================
-   5. Register User / Create Account (Enforces Verified Email + Mobile)
+   5. Register User / Create Account (Email OTP Only Verification)
 ========================================================================= */
 export const registerUser = async (userData) => {
-  const { firstName, lastName, email, mobile, phone, password, role } = userData;
+  const { firstName, lastName, email, mobile, phone, gender, dob, dateOfBirth, bloodGroup, password, role } = userData;
   const normalizedEmail = (email || "").trim().toLowerCase();
   const cleanMobile = String(mobile || phone || "").replace(/\D/g, "").slice(-10);
 
@@ -292,59 +346,108 @@ export const registerUser = async (userData) => {
 
   const redis = getRedisClient();
 
-  // Enforce both Email and Mobile are verified in Redis
+  // Enforce ONLY Email is verified in Redis or MongoDB (Mobile OTP removed per user requirement)
   let isEmailVerified = false;
-  let isMobileVerified = false;
 
   try {
     if (redis?.isOpen) {
       const emailStatus = await redis.get(`verified:email:${normalizedEmail}`);
-      const mobileStatus = await redis.get(`verified:mobile:${cleanMobile}`);
       isEmailVerified = emailStatus === "true";
-      isMobileVerified = mobileStatus === "true";
     }
   } catch (e) {}
 
-  if (!isEmailVerified && !isMobileVerified) {
-    throw new ApiError(400, "Please verify both your email and mobile number before creating an account.");
+  if (!isEmailVerified) {
+    try {
+      const mongoVerified = await Otp.findOne({
+        email: normalizedEmail,
+        verified: true,
+        expiresAt: { $gt: new Date() },
+      });
+      if (mongoVerified) {
+        isEmailVerified = true;
+      }
+    } catch (e) {}
   }
 
   if (!isEmailVerified) {
-    throw new ApiError(400, "Please verify your email first.");
+    throw new ApiError(400, "Please verify your email address before creating an account.");
   }
 
-  if (!isMobileVerified) {
-    throw new ApiError(400, "Please verify your mobile number first.");
-  }
-
-  // Check if account already exists
-  const existingUser = await User.findOne({
-    $or: [{ email: normalizedEmail }, { phone: cleanMobile }],
-  });
+  // Check if account already exists with this email
+  const existingUser = await User.findOne({ email: normalizedEmail });
 
   if (existingUser) {
-    throw new ApiError(409, "User account with this email or mobile number already exists.");
+    throw new ApiError(409, "User account with this email address already exists.");
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
+
+  const cleanGender = gender ? String(gender).trim().toUpperCase() : "OTHER";
+  const validGender = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"].includes(cleanGender)
+    ? cleanGender
+    : "OTHER";
+
+  const finalDob = dateOfBirth || dob || null;
+  const finalBloodGroup = bloodGroup || "Don't Know";
 
   const user = await User.create({
     firstName: firstName?.trim(),
     lastName: lastName?.trim(),
     email: normalizedEmail,
-    phone: cleanMobile,
+    phone: cleanMobile || undefined,
+    gender: validGender,
+    dateOfBirth: finalDob ? new Date(finalDob) : null,
+    bloodGroup: finalBloodGroup,
     password: hashedPassword,
     passwordHistory: [hashedPassword],
     role: role || "PATIENT",
     isVerified: true,
   });
 
-  // Purge verified markers from Redis
+  // Automatically create Patient document in patient-db for patient accounts
+  if ((role || "PATIENT") === "PATIENT") {
+    try {
+      const patientDb = mongoose.connection.useDb("patient-db");
+      await patientDb.collection("patients").updateOne(
+        { userId: user._id },
+        {
+          $setOnInsert: {
+            userId: user._id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            dateOfBirth: finalDob ? new Date(finalDob) : new Date("1995-01-01"),
+            gender: validGender,
+            bloodGroup: finalBloodGroup,
+            phone: cleanMobile || "9876543210",
+            address: {
+              line1: "Registered Address",
+              city: "New Delhi",
+              state: "Delhi",
+              postalCode: "110001",
+              country: "India",
+            },
+            emergencyContact: {
+              name: `${user.firstName}'s Family`,
+              relationship: "Family",
+              phone: cleanMobile || "9876543210",
+            },
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+    } catch (patErr) {
+      console.error("[Auth Service] Failed to create Patient document:", patErr.message);
+    }
+  }
+
+  // Purge verified markers from Redis and MongoDB
   try {
     if (redis?.isOpen) {
       await redis.del(`verified:email:${normalizedEmail}`);
-      await redis.del(`verified:mobile:${cleanMobile}`);
     }
+    await Otp.deleteMany({ email: normalizedEmail });
   } catch (e) {}
 
   return {
@@ -354,6 +457,9 @@ export const registerUser = async (userData) => {
       lastName: user.lastName,
       email: user.email,
       phone: user.phone,
+      gender: user.gender,
+      dateOfBirth: user.dateOfBirth,
+      bloodGroup: user.bloodGroup,
       role: user.role,
       isVerified: user.isVerified,
     },
@@ -516,11 +622,12 @@ export const forgotPasswordService = async (email) => {
   const user = await User.findOne({ email: normalizedEmail });
 
   if (!user) {
-    throw new ApiError(404, "User not found");
+    throw new ApiError(404, "No account found with this email address");
   }
 
+  const redis = getRedisClient();
+
   try {
-    const redis = getRedisClient();
     if (redis?.isOpen) {
       const cooldown = await redis.get(`reset-cooldown:${normalizedEmail}`);
       if (cooldown) {
@@ -532,39 +639,60 @@ export const forgotPasswordService = async (email) => {
   }
 
   const otp = generateOTP();
+  const otpHash = hashOTP(otp);
 
   try {
     await sendEmail({
       to: normalizedEmail,
-      subject: "Reset Your Password - Hospital Management System",
+      subject: "Password Reset Verification Code - Hospital Management System",
+      otp,
       html: `
-        <div style="font-family: Arial, sans-serif;">
-          <h2>Password Reset Request</h2>
-          <p>Hello <b>${user.firstName}</b>,</p>
-          <p>Your password reset OTP is:</p>
-          <h1 style="letter-spacing:5px;color:#2563eb;">${otp}</h1>
-          <p>This OTP is valid for <b>5 minutes</b>.</p>
-          <p>If you did not request a password reset, you can safely ignore this email.</p>
-          <hr>
-          <small>Hospital Management System</small>
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
+          <h2 style="color: #0f172a; margin-top: 0;">Reset Your Password</h2>
+          <p style="color: #475569; font-size: 15px; line-height: 1.5;">Hello <strong>${user.firstName}</strong>,</p>
+          <p style="color: #475569; font-size: 15px; line-height: 1.5;">You requested to reset your password. Use the 6-digit verification code below:</p>
+          
+          <div style="margin: 24px 0; padding: 18px; background-color: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; text-align: center;">
+            <span style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 700; letter-spacing: 8px; color: #0284c7;">
+              ${otp}
+            </span>
+          </div>
+
+          <p style="color: #64748b; font-size: 14px; line-height: 1.5;">This code will expire in <strong>10 minutes</strong>.</p>
+          <p style="color: #64748b; font-size: 13px; line-height: 1.5;">If you did not request a password reset, you can safely ignore this email.</p>
+          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
+          <p style="color: #94a3b8; font-size: 12px; margin: 0;">Hospital Management System</p>
         </div>
       `,
     });
   } catch (err) {
     console.error("[Auth Service] Password reset email dispatch error:", err.message);
-    throw new ApiError(502, "Unable to send password reset email");
+    throw new ApiError(502, "Unable to send password reset email to this address");
   }
 
+  // Store in Redis with TTL 600s
   try {
-    const redis = getRedisClient();
     if (redis?.isOpen) {
-      await redis.set(`reset:${normalizedEmail}`, otp, { EX: 300 });
+      await redis.set(`reset:${normalizedEmail}`, otpHash, { EX: 600 });
       await redis.set(`reset-cooldown:${normalizedEmail}`, "1", { EX: 60 });
     }
   } catch (e) {}
 
+  // Also persist in MongoDB Otp model as reliable fallback
+  try {
+    await Otp.findOneAndUpdate(
+      { email: `reset:${normalizedEmail}` },
+      {
+        otpHash,
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      },
+      { upsert: true, new: true }
+    );
+  } catch (e) {}
+
   return {
-    message: "Password reset OTP sent successfully.",
+    message: "Password reset verification code sent to your email.",
   };
 };
 
@@ -573,25 +701,42 @@ export const forgotPasswordService = async (email) => {
 =========================== */
 export const resetPasswordService = async (email, otp, newPassword) => {
   const normalizedEmail = (email || "").trim().toLowerCase();
+  const inputOtp = String(otp || "").trim();
 
   if (!isStrongPassword(newPassword)) {
     throw new ApiError(400, PASSWORD_REQUIREMENTS);
   }
 
-  let storedOTP = null;
+  let storedHash = null;
+  const redis = getRedisClient();
+
+  // 1. Check Redis first
   try {
-    const redis = getRedisClient();
     if (redis?.isOpen) {
-      storedOTP = await redis.get(`reset:${normalizedEmail}`);
+      storedHash = await redis.get(`reset:${normalizedEmail}`);
     }
   } catch (e) {}
 
-  if (!storedOTP) {
-    throw new ApiError(400, "OTP has expired or does not exist");
+  // 2. Check MongoDB Otp fallback
+  if (!storedHash) {
+    try {
+      const mongoRecord = await Otp.findOne({
+        email: `reset:${normalizedEmail}`,
+        expiresAt: { $gt: new Date() },
+      });
+      if (mongoRecord) {
+        storedHash = mongoRecord.otpHash;
+      }
+    } catch (e) {}
   }
 
-  if (storedOTP !== otp) {
-    throw new ApiError(400, "Invalid OTP");
+  if (!storedHash) {
+    throw new ApiError(400, "Reset verification code has expired or does not exist. Please request a new code.");
+  }
+
+  const isMatch = verifyOTPHash(inputOtp, storedHash) || storedHash === inputOtp;
+  if (!isMatch) {
+    throw new ApiError(400, "Invalid verification code. Please check your email and try again.");
   }
 
   const user = await User.findOne({ email: normalizedEmail });
@@ -609,6 +754,7 @@ export const resetPasswordService = async (email, otp, newPassword) => {
 
   const hashedPassword = await bcrypt.hash(newPassword, 10);
   user.password = hashedPassword;
+  if (!user.passwordHistory) user.passwordHistory = [];
   user.passwordHistory.push(hashedPassword);
 
   if (user.passwordHistory.length > 5) {
@@ -618,15 +764,17 @@ export const resetPasswordService = async (email, otp, newPassword) => {
   user.refreshToken = null;
   await user.save();
 
+  // Purge reset markers
   try {
-    const redis = getRedisClient();
     if (redis?.isOpen) {
       await redis.del(`reset:${normalizedEmail}`);
+      await redis.del(`reset-cooldown:${normalizedEmail}`);
     }
+    await Otp.deleteMany({ email: `reset:${normalizedEmail}` });
   } catch (e) {}
 
   return {
-    message: "Password reset successfully",
+    message: "Password reset successfully. Please sign in with your new password.",
   };
 };
 

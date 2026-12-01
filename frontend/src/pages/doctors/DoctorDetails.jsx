@@ -143,8 +143,11 @@ export const DoctorDetails = () => {
                 <span className="font-semibold text-slate-800">{doctor.experience} Years</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-500">Medical License</span>
-                <span className="font-mono font-semibold text-slate-800">{doctor.licenseNumber || 'N/A'}</span>
+                <span className="text-slate-500">Appointment Charges</span>
+                <span className="font-bold text-emerald-700">
+                  ${Number(doctor.appointmentCharges ?? 15).toFixed(2)}
+                  <span className="text-[10px] text-slate-400 font-normal ml-1">(Affordable • $5.00 - $30.00)</span>
+                </span>
               </div>
               <div className="flex justify-between py-1.5">
                 <span className="text-slate-500">User Account ID</span>

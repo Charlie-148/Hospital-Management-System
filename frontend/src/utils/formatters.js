@@ -40,7 +40,10 @@ export const formatCurrency = (amount) => {
 
 export const formatRole = (role) => {
   if (!role) return '';
-  return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+  return String(role)
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
 };
 
 export const getStatusBadgeVariant = (status) => {
@@ -49,16 +52,23 @@ export const getStatusBadgeVariant = (status) => {
     case 'COMPLETED':
     case 'PAID':
     case 'UP':
+    case 'APPROVED':
+    case 'HIRED':
       return 'success';
     case 'SCHEDULED':
     case 'PENDING':
     case 'PARTIAL':
+    case 'SUBMITTED':
+    case 'UNDER_REVIEW':
+    case 'SHORTLISTED':
+    case 'INTERVIEW':
       return 'warning';
     case 'CANCELLED':
     case 'REFUNDED':
     case 'DOWN':
     case 'EXPIRED':
     case 'NO_SHOW':
+    case 'REJECTED':
       return 'danger';
     case 'INACTIVE':
     case 'ON_HOLD':

@@ -3,6 +3,10 @@ import Joi from "joi";
 const objectIdSchema = Joi.string().hex().length(24);
 
 const bloodGroupSchema = Joi.string().valid(
+  "Don't Know",
+  "Unknown",
+  "UNKNOWN",
+  "DONT_KNOW",
   "A+",
   "A-",
   "B+",

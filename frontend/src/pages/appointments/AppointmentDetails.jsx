@@ -17,6 +17,7 @@ import {
   CreditCard,
   CheckCircle,
   XCircle,
+  DollarSign,
 } from 'lucide-react';
 import { formatDateTime, formatDate } from '../../utils/formatters';
 
@@ -24,6 +25,8 @@ export const AppointmentDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const role = user?.role?.toUpperCase();
+  const canComplete = role === 'ADMIN' || role === 'DOCTOR' || role === 'RECEPTIONIST';
   const [appointment, setAppointment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -98,15 +101,17 @@ export const AppointmentDetails = () => {
         <div className="flex items-center space-x-2">
           {appointment.status === 'SCHEDULED' && (
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                loading={updating}
-                onClick={() => handleStatusUpdate('COMPLETED')}
-                className="bg-emerald-600 hover:bg-emerald-700"
-              >
-                Mark as Completed
-              </Button>
+              {canComplete && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={updating}
+                  onClick={() => handleStatusUpdate('COMPLETED')}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  Mark as Completed
+                </Button>
+              )}
               <Button
                 variant="danger"
                 size="sm"
@@ -126,6 +131,24 @@ export const AppointmentDetails = () => {
         <div className="lg:col-span-2 space-y-6">
           <Card title="Appointment Information">
             <div className="space-y-4 text-xs">
+              <div className="flex items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg">
+                <div className="flex items-center space-x-3">
+                  <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
+                    <DollarSign className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div>
+                    <span className="text-emerald-900 font-bold block text-xs">Consultation Appointment Charges</span>
+                    <span className="text-slate-500 text-[11px]">Experience-based subsidized consultation fee</span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-lg font-bold text-emerald-700">
+                    ${Number(appointment.appointmentCharges ?? 15).toFixed(2)}
+                  </span>
+                  <span className="text-[10px] text-slate-400 block font-normal">$5.00 - $30.00 scale</span>
+                </div>
+              </div>
+
               <div className="flex items-center space-x-3 p-3 bg-slate-50 rounded-lg">
                 <Calendar className="w-5 h-5 text-sky-600 flex-shrink-0" />
                 <div>

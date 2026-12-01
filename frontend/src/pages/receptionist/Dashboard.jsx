@@ -21,6 +21,7 @@ import {
   CalendarPlus,
   CreditCard,
   RefreshCw,
+  CalendarOff,
 } from 'lucide-react';
 import { formatDateTime, formatDate, formatCurrency } from '../../utils/formatters';
 
@@ -158,6 +159,11 @@ export const ReceptionistDashboard = () => {
           <Link to="/bills">
             <Button variant="secondary" size="sm" icon={CreditCard} className="bg-white/15 text-white hover:bg-white/25 border-transparent">
               Create Invoice
+            </Button>
+          </Link>
+          <Link to="/staff/leave">
+            <Button variant="secondary" size="sm" icon={CalendarOff} className="bg-white/15 text-white hover:bg-white/25 border-transparent">
+              Leave Portal
             </Button>
           </Link>
         </div>

@@ -49,12 +49,12 @@ app.use("/api/auth", authLimiter);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
 
-const proxy = (target, prefix, serviceName) =>
+const proxy = (target, prefix, serviceName, customTimeout = env.PROXY_TIMEOUT_MS) =>
   createProxyMiddleware({
     target,
     changeOrigin: true,
-    proxyTimeout: env.PROXY_TIMEOUT_MS,
-    timeout: env.PROXY_TIMEOUT_MS,
+    proxyTimeout: customTimeout,
+    timeout: customTimeout,
     pathRewrite: (path) => `${prefix}${path}`,
     on: {
       proxyReq: (proxyReq, req) => proxyReq.setHeader("X-Request-ID", req.id),
@@ -122,6 +122,12 @@ app.use(
 );
 
 app.use(
+  "/api/prescriptions",
+  authenticate,
+  proxy(env.PRESCRIPTION_SERVICE_URL, "/api/prescriptions", "Prescription Service")
+);
+
+app.use(
   "/api/medical-records",
   authenticate,
   proxy(env.MEDICAL_RECORD_SERVICE_URL, "/api/medical-records", "Medical Record Service")
@@ -142,7 +148,7 @@ app.use(
 app.use(
   "/api/ai",
   authenticate,
-  proxy(env.AI_SERVICE_URL, "/api/ai", "AI Service")
+  proxy(env.AI_SERVICE_URL, "/api/ai", "AI Service", 60000)
 );
 
 app.use((req, res) => {

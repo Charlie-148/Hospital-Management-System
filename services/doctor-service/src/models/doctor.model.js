@@ -84,13 +84,19 @@ const doctorSchema = new mongoose.Schema(
       minlength: 2,
       maxlength: 120,
     },
+    appointmentCharges: {
+      type: Number,
+      required: true,
+      min: 5,
+      max: 30,
+      default: 15,
+    },
     licenseNumber: {
       type: String,
-      required: true,
-      unique: true,
       trim: true,
-      minlength: 4,
-      maxlength: 50,
+      default: function () {
+        return `LIC-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      },
       index: true,
     },
     phone: {

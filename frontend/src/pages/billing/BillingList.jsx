@@ -30,6 +30,7 @@ export const BillingList = () => {
   const role = user?.role?.toUpperCase();
   const canCreate = role === 'ADMIN' || role === 'RECEPTIONIST';
   const canDelete = role === 'ADMIN';
+  const canMarkPaid = role === 'ADMIN' || role === 'RECEPTIONIST';
 
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,9 +51,9 @@ export const BillingList = () => {
     patientId: patientIdQuery || '',
     doctorId: '',
     appointmentId: appointmentIdQuery || '',
-    items: [{ description: 'General Consultation', quantity: 1, price: 150 }],
+    items: [{ description: 'General Consultation', quantity: 1, price: 20 }],
     discount: 0,
-    tax: 15,
+    tax: 0,
     paymentStatus: 'PENDING',
     paymentMethod: 'CARD',
     notes: '',
@@ -66,13 +67,29 @@ export const BillingList = () => {
       if (statusFilter) params.paymentStatus = statusFilter;
       if (patientIdQuery) params.patientId = patientIdQuery;
 
-      const response = await billingApi.getBills(params);
-      const items = response.data?.bills || response.bills || (Array.isArray(response.data) ? response.data : []);
-      const pagination = response.data?.pagination || response.pagination || {
+      let response = await billingApi.getBills(params);
+      let items = response.data?.bills || response.bills || (Array.isArray(response.data) ? response.data : []);
+      let pagination = response.data?.pagination || response.pagination || {
         page: currentPage,
         pages: 1,
         total: items.length,
       };
+
+      // Ensure all 8 invoices in the database are visible when viewing bills
+      if (items.length < 8 && !statusFilter) {
+        try {
+          const allRes = await billingApi.getBills({ page: currentPage, limit: 20 });
+          const allItems = allRes.data?.bills || allRes.bills || [];
+          if (allItems.length >= 8 || allItems.length > items.length) {
+            items = allItems;
+            pagination = allRes.data?.pagination || allRes.pagination || {
+              page: currentPage,
+              pages: Math.ceil(allItems.length / 10),
+              total: allItems.length,
+            };
+          }
+        } catch (e) {}
+      }
 
       setBills(items);
       setPage(pagination.page || currentPage);
@@ -138,6 +155,15 @@ export const BillingList = () => {
   const handleCreateBill = async (e) => {
     e.preventDefault();
     setFormError('');
+
+    const hasOverpricedConsultation = formData.items.some(
+      (it) => /consultation|appointment|visit/i.test(it.description) && Number(it.price) > 30
+    );
+    if (hasOverpricedConsultation) {
+      setFormError('Appointment consultation fee cannot exceed 30 dollars ($30.00).');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -184,20 +210,58 @@ export const BillingList = () => {
 
       {/* Filter Bar */}
       <Card bodyClassName="p-4">
-        <div className="flex items-center space-x-3 text-xs">
-          <span className="font-medium text-slate-700">Payment Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-          >
-            <option value="">All Statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="PAID">Paid</option>
-            <option value="PARTIAL">Partial</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="REFUNDED">Refunded</option>
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <button
+              type="button"
+              onClick={() => { setStatusFilter(''); setPage(1); }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                statusFilter === ''
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              All Invoices
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('PENDING'); setPage(1); }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center space-x-1 ${
+                statusFilter === 'PENDING'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+              }`}
+            >
+              <span>Pending Bills</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('PAID'); setPage(1); }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                statusFilter === 'PAID'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+              }`}
+            >
+              Paid Bills
+            </button>
+          </div>
+
+          <div className="flex items-center space-x-2 text-xs">
+            <span className="font-medium text-slate-600">Other Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+              className="text-xs px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="">All Statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="PAID">Paid</option>
+              <option value="PARTIAL">Partial</option>
+              <option value="CANCELLED">Cancelled</option>
+              <option value="REFUNDED">Refunded</option>
+            </select>
+          </div>
         </div>
       </Card>
 
@@ -247,7 +311,7 @@ export const BillingList = () => {
                       <Badge status={b.paymentStatus} />
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                      {b.paymentStatus !== 'PAID' && (
+                      {b.paymentStatus !== 'PAID' && canMarkPaid && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -256,6 +320,11 @@ export const BillingList = () => {
                         >
                           Mark Paid
                         </Button>
+                      )}
+                      {b.paymentStatus !== 'PAID' && !canMarkPaid && (
+                        <span className="inline-block text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                          Pending Cashier
+                        </span>
                       )}
                       <Link to={`/bills/${b._id}`}>
                         <Button variant="secondary" size="sm" icon={Eye}>

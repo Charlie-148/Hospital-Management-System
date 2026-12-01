@@ -1,4 +1,9 @@
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const ATLAS_BASE = "mongodb+srv://suryansh9088_db_user:13e4SgdTP5Pcjdri@cluster0.mnd7c5i.mongodb.net";
 
 async function seedMedicalAndBilling() {
   console.log('================================================================');
@@ -6,12 +11,12 @@ async function seedMedicalAndBilling() {
   console.log('================================================================\n');
 
   // Database Connections
-  const patientConn = await mongoose.createConnection('mongodb://localhost:27017/patient-db').asPromise();
-  const doctorConn = await mongoose.createConnection('mongodb://localhost:27017/doctor-db').asPromise();
-  const apptConn = await mongoose.createConnection('mongodb://localhost:27017/appointment-db').asPromise();
-  const medConn = await mongoose.createConnection('mongodb://localhost:27017/medical-record-db').asPromise();
-  const billConn = await mongoose.createConnection('mongodb://localhost:27017/billing-db').asPromise();
-  const authConn = await mongoose.createConnection('mongodb://localhost:27017/auth-db').asPromise();
+  const patientConn = await mongoose.createConnection(process.env.PATIENT_MONGO_URI || `${ATLAS_BASE}/patient-db?retryWrites=true&w=majority`).asPromise();
+  const doctorConn = await mongoose.createConnection(process.env.DOCTOR_MONGO_URI || `${ATLAS_BASE}/doctor-db?retryWrites=true&w=majority`).asPromise();
+  const apptConn = await mongoose.createConnection(process.env.APPOINTMENT_MONGO_URI || `${ATLAS_BASE}/appointment-db?retryWrites=true&w=majority`).asPromise();
+  const medConn = await mongoose.createConnection(process.env.MEDICAL_RECORD_MONGO_URI || `${ATLAS_BASE}/medical-record-db?retryWrites=true&w=majority`).asPromise();
+  const billConn = await mongoose.createConnection(process.env.BILLING_MONGO_URI || `${ATLAS_BASE}/billing-db?retryWrites=true&w=majority`).asPromise();
+  const authConn = await mongoose.createConnection(process.env.AUTH_MONGO_URI || `${ATLAS_BASE}/auth-db?retryWrites=true&w=majority`).asPromise();
 
   // Find Admin User for createdBy
   const adminUser = await authConn.collection('users').findOne({ role: 'ADMIN' });

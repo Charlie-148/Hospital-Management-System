@@ -16,18 +16,22 @@ const verifyJWT = async (req, res, next) => {
 
     console.log("Token:", token);
 
-    // Check blacklist
-    const redis = getRedisClient();
 
-    const isBlacklisted = await redis.get(
-      `blacklist:${token}`
-    );
-
-    if (isBlacklisted) {
-      throw new ApiError(
-        401,
-        "Token has been blacklisted. Please login again."
-      );
+    // Check blacklist if Redis is available
+    try {
+      const redis = getRedisClient();
+      if (redis?.isOpen) {
+        const isBlacklisted = await redis.get(`blacklist:${token}`);
+        if (isBlacklisted) {
+          throw new ApiError(
+            401,
+            "Token has been blacklisted. Please login again."
+          );
+        }
+      }
+    } catch (redisErr) {
+      if (redisErr instanceof ApiError) throw redisErr;
+      // Redis unavailable: proceed with JWT cryptographic verification
     }
 
     // Verify JWT
